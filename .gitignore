@@ -402,3 +402,6 @@ __marimo__/
 .gen/
 src/generated/
 stage/
+
+# Source directory shadowed by the Python "lib/" ignore rule
+!src/lib/
