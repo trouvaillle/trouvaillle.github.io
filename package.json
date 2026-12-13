@@ -15,7 +15,8 @@
     "postbuild": "tsx scripts/postbuild.ts",
     "preview": "vite preview",
     "verify": "tsx scripts/verify-urls.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "hooks:install": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "lucide-react": "^1.91.0",

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Reject commit messages that mention AI coding agents/tools.
+# Installed via: git config core.hooksPath .githooks
+# Bypass once with: SKIP_AGENT_TRAILER_CHECK=1 git commit ...
+set -u
+
+msg_file="${1:?commit message file is required}"
+if [ "${SKIP_AGENT_TRAILER_CHECK:-0}" = "1" ]; then
+  exit 0
+fi
+
+# Add tools here as they appear. Matching is case-insensitive.
+PATTERN='codebuff|freebuff|opencode|claude|anthropic|openai|codex|gemini|antigravity|copilot|cursor|windsurf|aider|cline|devin|augment code|tabnine|amazon q|continue\.dev|qodo|sourcegraph cody|zed'
+
+# Ignore git comment lines (they are stripped before the commit is created).
+found="$(grep -inE "$PATTERN" "$msg_file" | grep -vE '^[0-9]+:[[:space:]]*#' || true)"
+
+if [ -n "$found" ]; then
+  printf '\n' >&2
+  printf '✖ Commit message mentions an AI coding agent/tool:\n' >&2
+  printf '%s\n' "$found" | sed 's/^/    /' >&2
+  printf '\n' >&2
+  printf 'Remove those lines from the commit message, then commit again:\n' >&2
+  printf '    git commit --amend            # fix the last commit message\n' >&2
+  printf '    git commit -m "your message"  # create the commit again\n' >&2
+  printf '\n' >&2
+  printf 'One-off bypass: SKIP_AGENT_TRAILER_CHECK=1 git commit ...\n\n' >&2
+  exit 1
+fi
+
+exit 0
