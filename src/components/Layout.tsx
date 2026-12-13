@@ -117,6 +117,7 @@ function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
             <X className="icon" size={20} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
+        <ProfileCard />
         <nav className="drawer__nav" aria-label="주요">
           {NAV.map((item) => (
             <NavLink key={item.to} to={item.to} className="drawer__link" end={item.to === "/"}>

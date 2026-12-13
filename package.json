@@ -15,6 +15,7 @@
     "postbuild": "tsx scripts/postbuild.ts",
     "preview": "vite preview",
     "verify": "tsx scripts/verify-urls.ts",
+    "clean": "rm -rf dist stage src/generated .vite-react-ssg-temp",
     "typecheck": "tsc --noEmit",
     "hooks:install": "git config core.hooksPath .githooks"
   },

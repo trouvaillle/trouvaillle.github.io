@@ -1172,3 +1172,10 @@ a.tag:hover {
     display: inline-flex;
   }
 }
+
+/* Mobile: the sidebar lives only inside the drawer (keeps content clickable). */
+@media (max-width: 1023px) {
+  .sidebar {
+    display: none;
+  }
+}

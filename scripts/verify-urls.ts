@@ -3,6 +3,7 @@ import path from "node:path";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
+const INVENTORY = path.join(ROOT, "docs/url-inventory.json");
 const LEGACY = path.join(ROOT, "_site");
 
 async function walk(dir: string): Promise<string[]> {
@@ -29,41 +30,52 @@ function collect(fileList: string[], root: string): Set<string> {
   return new Set(fileList.filter((file) => file.endsWith(".html")).map((file) => toUrl(file, root)));
 }
 
+type Inventory = { urls: string[] };
+
+async function loadExpected(): Promise<{ expected: Set<string>; source: string }> {
+  try {
+    const inventory = JSON.parse(await fs.readFile(INVENTORY, "utf8")) as Inventory;
+    return { expected: new Set(inventory.urls), source: "docs/url-inventory.json" };
+  } catch {
+    // Fall through to the legacy directory when it still exists locally.
+  }
+
+  try {
+    return { expected: collect(await walk(LEGACY), LEGACY), source: "_site" };
+  } catch {
+    console.warn("[verify] no inventory found, checking required routes only");
+    return {
+      expected: new Set(["/", "/category/", "/app/", "/player/", "/googleacf4b0f40f4c4953.html"]),
+      source: "built-in",
+    };
+  }
+}
+
 async function main(): Promise<void> {
   const distFiles = await walk(DIST);
   const actual = collect(distFiles, DIST);
-
-  let expected: Set<string>;
-  let source: string;
-  try {
-    expected = collect(await walk(LEGACY), LEGACY);
-    source = "_site";
-  } catch {
-    console.warn("[verify] _site not found, checking required routes only");
-    expected = new Set(["/", "/category/", "/app/", "/player/", "/googleacf4b0f40f4c4953.html"]);
-    source = "built-in";
-  }
+  const { expected, source } = await loadExpected();
 
   const missing = [...expected].filter((url) => !actual.has(url)).sort();
   const added = [...actual].filter((url) => !expected.has(url)).sort();
 
   const required = [
-    ["/feed.xml", "feed"],
-    ["/sitemap.xml", "sitemap"],
-    ["/robots.txt", "robots"],
-    ["/.nojekyll", "nojekyll"],
-    ["/404.html", "404"],
+    "/feed.xml",
+    "/sitemap.xml",
+    "/robots.txt",
+    "/.nojekyll",
+    "/404.html",
   ] as const;
-  const missingFiles = [];
-  for (const [url, file] of required) {
+  const missingFiles: string[] = [];
+  for (const url of required) {
     try {
       await fs.access(path.join(DIST, url));
     } catch {
-      missingFiles.push(`${url} (${file})`);
+      missingFiles.push(url);
     }
   }
 
-  console.log(`[verify] legacy source: ${source}`);
+  console.log(`[verify] inventory source: ${source}`);
   console.log(`[verify] expected ${expected.size} URLs, found ${actual.size}`);
   if (added.length > 0) console.log(`[verify] ${added.length} additional URLs (allowed)`);
 
