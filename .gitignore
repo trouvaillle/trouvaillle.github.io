@@ -394,3 +394,11 @@ __marimo__/
 .streamlit/secrets.toml
 
 ---
+
+# Local toolchain
+.tools/
+
+# Build artifacts
+.gen/
+src/generated/
+stage/

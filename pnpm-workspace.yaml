@@ -1,0 +1,4 @@
+minimumReleaseAgeExclude:
+  - tsx@4.23.16
+onlyBuiltDependencies:
+  - esbuild
