@@ -7,23 +7,250 @@ date: 2025-06-24 03:51:00 +0900
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dev Hunter 3D</title>
-  <link rel="stylesheet" href="dev-hunter/style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070c" />
+  <meta name="description" content="Dev Hunter 3D — a neon endless-driving arcade game built with three.js." />
+  <title>Dev Hunter 3D — Neon Runner</title>
+  <link rel="stylesheet" href="dev-hunter/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./dev-hunter/vendor/three/three.module.js",
+        "three/addons/": "./dev-hunter/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <div id="game-container">
-    <canvas id="game-canvas"></canvas>
-    <div id="hud">
-      <div id="score">점수: 0</div>
-      <div id="timer">시간: 60</div>
-      <div id="speed">속도: 0</div>
-      <div id="theme">테마: -</div>
+    <canvas id="game-canvas" aria-label="Dev Hunter 3D game canvas"></canvas>
+    <div class="scanlines" aria-hidden="true"></div>
+    <div class="hud-frame" aria-hidden="true"></div>
+
+    <!-- ================================================================== -->
+    <!-- In-game HUD                                                        -->
+    <!-- ================================================================== -->
+    <div id="hud" aria-hidden="true">
+      <header class="hud-top">
+        <section class="hud-district" id="district">
+          <span class="hud-kicker">DISTRICT</span>
+          <strong id="district-en">DOWNTOWN</strong>
+          <em id="district-ko">다운타운</em>
+        </section>
+
+        <section class="hud-timer" aria-label="Time remaining">
+          <svg class="timer-ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="timer-track" cx="60" cy="60" r="52"></circle>
+            <circle id="ring-progress" class="timer-progress" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <div class="timer-value">
+            <span id="hud-time">45</span>
+            <small>SEC</small>
+          </div>
+        </section>
+
+        <section class="hud-score">
+          <div class="hud-score-main">
+            <span class="hud-kicker">SCORE</span>
+            <strong id="hud-score">0</strong>
+          </div>
+          <div class="hud-best-line"><span>BEST</span> <b id="hud-best">0</b></div>
+        </section>
+      </header>
+
+      <div class="hud-meta">
+        <span class="hud-distance"><b id="hud-distance">0m</b></span>
+        <span class="hud-fps" id="hud-fps"></span>
+      </div>
+
+      <aside class="speedo-panel">
+        <canvas id="speedo-canvas" width="280" height="280" aria-hidden="true"></canvas>
+        <div class="speedo-readout">
+          <span id="hud-speed">0</span>
+          <small>KM/H</small>
+        </div>
+        <div class="gear-chip"><span>GEAR</span><b id="hud-gear">N</b></div>
+      </aside>
+
+      <aside class="minimap-panel">
+        <canvas id="minimap" width="190" height="250" aria-hidden="true"></canvas>
+      </aside>
+
+      <footer class="hud-bottom">
+        <div class="meter meter-hp">
+          <div class="meter-head"><span>HULL</span><b id="hud-hp-text">100%</b></div>
+          <div class="meter-track"><i id="hud-hp-fill"></i></div>
+        </div>
+        <div class="meter meter-boost">
+          <div class="meter-head"><span>BOOST</span><b id="hud-boost-text">40%</b></div>
+          <div class="meter-track"><i id="hud-boost-fill"></i></div>
+        </div>
+        <div class="checkpoint-meter">
+          <div class="checkpoint-head"><span id="checkpoint-label">NEXT CHECKPOINT 500m</span><b>+12s</b></div>
+          <div class="checkpoint-track"><i id="checkpoint-fill"></i></div>
+        </div>
+      </footer>
+
+      <div id="hud-combo" class="combo">
+        <span class="combo-label">COMBO</span>
+        <strong id="hud-combo-val">x2</strong>
+        <div class="combo-track"><i id="hud-combo-bar"></i></div>
+      </div>
     </div>
-    <div id="game-over" style="display:none;">GAME OVER</div>
-    <div id="game-clear" style="display:none;">CLEAR!</div>
+
+    <div id="notifications" class="notifications" aria-live="polite"></div>
+    <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
+
+    <div id="countdown" class="countdown" aria-hidden="true">
+      <span class="countdown-text">3</span>
+    </div>
+
+    <div class="touch-controls" aria-hidden="true">
+      <button id="touch-brake" class="touch-btn touch-brake" type="button">BRAKE</button>
+      <button id="touch-boost" class="touch-btn touch-boost" type="button">BOOST</button>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- Loading overlay                                                    -->
+    <!-- ================================================================== -->
+    <div id="loader" class="loader">
+      <div class="loader-inner">
+        <div class="loader-mark">
+          <span>DEV</span>
+          <span>HUNTER</span>
+          <small>3D</small>
+        </div>
+        <p class="loader-tag">NEON DISTRICT // ENDLESS RUN</p>
+        <div class="loader-track"><i id="loader-bar"></i></div>
+        <p id="loader-text" class="loader-text">LOADING ASSETS 0%</p>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- Start / garage                                                     -->
+    <!-- ================================================================== -->
+    <div id="screen-start" class="screen screen-start" role="dialog" aria-label="Dev Hunter 3D main menu" aria-hidden="true">
+      <div class="screen-inner start-layout">
+        <section class="start-hero">
+          <p class="start-eyebrow">SEOUL // 2099 // NIGHT SHIFT</p>
+          <h1 class="start-title"><span>DEV</span><span class="outline">HUNTER</span><sup>3D</sup></h1>
+          <p class="start-lede">
+            끝없는 네온 도시를 달려 데이터를 훔치세요. 체크포인트가 시간을 벌어주고,
+            아슬아슬한 추월이 콤보를 만듭니다.
+          </p>
+
+          <div class="start-stats">
+            <div><span>BEST SCORE</span><strong id="start-best">0</strong></div>
+            <div><span>SELECTED</span><strong id="start-car-name">에어로 세단</strong></div>
+          </div>
+
+          <ul class="start-controls">
+            <li><kbd>←</kbd><kbd>→</kbd><span>STEER</span></li>
+            <li><kbd>SPACE</kbd><span>BOOST</span></li>
+            <li><kbd>↓</kbd><span>BRAKE</span></li>
+            <li><kbd>P</kbd><span>PAUSE</span></li>
+          </ul>
+
+          <div class="start-actions">
+            <button id="btn-start" class="btn btn-primary" type="button">
+              <span>START RUN</span>
+              <em>시작하기</em>
+            </button>
+            <button id="btn-help" class="btn btn-ghost" type="button">HOW TO PLAY</button>
+            <button id="btn-credits" class="btn btn-ghost" type="button">CREDITS</button>
+          </div>
+          <p class="start-hint">Drag on screen to steer // gamepad supported // M mutes audio</p>
+        </section>
+
+        <section class="garage">
+          <header class="garage-head">
+            <div>
+              <span class="hud-kicker">GARAGE</span>
+              <h2>CHOOSE YOUR MACHINE</h2>
+            </div>
+            <button id="btn-mute" class="icon-btn" type="button" aria-label="Sound on">🔊</button>
+          </header>
+          <div id="garage-list" class="garage-list"></div>
+          <p class="garage-note">SPD · ACC · GRP — 차량 특성은 주행 감각에 반영됩니다.</p>
+        </section>
+      </div>
+
+      <aside id="credits-panel" class="credits-panel">
+        <h2>ASSET CREDITS</h2>
+        <p>3D models — Kenney Car, City, Nature &amp; Racing kits (CC0).</p>
+        <p>Textures — Poly Haven asphalt, grass, concrete &amp; Goegap road HDRI (CC0).</p>
+        <p>Engine — three.js (MIT). Audio — procedural WebAudio, no samples.</p>
+        <p>Game design &amp; code — Dev Hunter 3D.</p>
+      </aside>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- Pause                                                              -->
+    <!-- ================================================================== -->
+    <div id="screen-pause" class="screen screen-pause" role="dialog" aria-label="Paused" aria-hidden="true">
+      <div class="screen-inner panel">
+        <p class="panel-eyebrow">PAUSED</p>
+        <h2 class="panel-title">TAKE A BREATH</h2>
+        <p class="panel-copy">도시는 잠시 멈췄습니다. 준비되면 다시 달리세요.</p>
+        <div class="panel-actions">
+          <button id="btn-resume" class="btn btn-primary" type="button"><span>RESUME</span><em>계속하기</em></button>
+          <button class="btn btn-ghost js-restart" type="button">RESTART</button>
+          <button class="btn btn-ghost js-quit" type="button">GARAGE</button>
+        </div>
+        <p class="panel-hint"><kbd>P</kbd> resume · <kbd>R</kbd> restart</p>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- Results                                                            -->
+    <!-- ================================================================== -->
+    <div id="screen-over" class="screen screen-over" role="dialog" aria-label="Run results" aria-hidden="true">
+      <div class="screen-inner panel panel-results">
+        <p class="panel-eyebrow">RUN COMPLETE</p>
+        <h2 class="panel-title">TIME'S UP</h2>
+        <p id="over-reason" class="panel-copy">TIME UP</p>
+        <p id="over-newbest" class="new-best">NEW PERSONAL BEST</p>
+
+        <div class="results-score">
+          <span>FINAL SCORE</span>
+          <strong id="over-score">0</strong>
+          <em>BEST <b id="over-best">0</b></em>
+        </div>
+
+        <div class="results-grid">
+          <div><span>DISTANCE</span><strong id="over-distance">0m</strong></div>
+          <div><span>TOP SPEED</span><strong id="over-top">0 km/h</strong></div>
+          <div><span>NEAR MISS</span><strong id="over-near">0</strong></div>
+          <div><span>DATA CHIPS</span><strong id="over-chips">0</strong></div>
+        </div>
+
+        <div class="panel-actions">
+          <button class="btn btn-primary js-restart" type="button"><span>RUN AGAIN</span><em>다시 달리기</em></button>
+          <button class="btn btn-ghost js-quit" type="button">GARAGE</button>
+        </div>
+        <p class="panel-hint"><kbd>R</kbd> restart · <kbd>Enter</kbd> run again</p>
+      </div>
+    </div>
+
+    <aside class="help-panel" aria-hidden="true">
+      <h2>HOW TO PLAY</h2>
+      <ul>
+        <li><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd> — steer</li>
+        <li><kbd>SPACE</kbd> / <kbd>SHIFT</kbd> — burn boost</li>
+        <li><kbd>↓</kbd> / <kbd>S</kbd> — brake</li>
+        <li><kbd>P</kbd> / <kbd>ESC</kbd> — pause, <kbd>R</kbd> — restart</li>
+        <li>Hit checkpoints for +12s, grab cyan chips for boost, green cells repair the hull.</li>
+        <li>Close passes at speed build the combo multiplier up to x8.</li>
+      </ul>
+      <p>Touch: drag the canvas to steer, BOOST / BRAKE buttons appear on mobile.</p>
+    </aside>
   </div>
+
+  <noscript>
+    <p style="color:#fff;font-family:system-ui;padding:2rem">Dev Hunter 3D needs JavaScript and WebGL.</p>
+  </noscript>
+
   <script type="module" src="dev-hunter/main.js"></script>
 </body>
-</html> 
+</html>
