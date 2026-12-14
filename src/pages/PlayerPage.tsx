@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Repeat, Repeat1, SkipBack, SkipForward } from "lucide-react";
 import { music } from "../content";
 import { PageHead } from "../lib/seo";
+import { PlayerWaveform } from "../components/PlayerWaveform";
 
 type RepeatMode = "none" | "all" | "one";
 
@@ -19,8 +20,44 @@ export function PlayerPage() {
   const [repeat, setRepeat] = useState<RepeatMode>("none");
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
+  const graphRef = useRef<{ ctx: AudioContext; analyser: AnalyserNode } | null>(null);
 
   const track = music[index];
+
+  const ensureAudioGraph = () => {
+    const current = graphRef.current;
+    if (current) {
+      void current.ctx.resume();
+      return;
+    }
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    let ctx: AudioContext | undefined;
+    try {
+      ctx = new AudioContext();
+      const source = ctx.createMediaElementSource(audio);
+      const node = ctx.createAnalyser();
+      node.fftSize = 2048;
+      node.smoothingTimeConstant = 0;
+      source.connect(node);
+      node.connect(ctx.destination);
+      graphRef.current = { ctx, analyser: node };
+      setAnalyser(node);
+      void ctx.resume();
+    } catch {
+      void ctx?.close();
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      const graph = graphRef.current;
+      graphRef.current = null;
+      void graph?.ctx.close();
+    };
+  }, []);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -45,6 +82,7 @@ export function PlayerPage() {
   }
 
   const select = (nextIndex: number) => {
+    ensureAudioGraph();
     setIndex(nextIndex);
     setPlaying(true);
   };
@@ -135,18 +173,24 @@ export function PlayerPage() {
               <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label="이전 곡">
                 <SkipBack className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                className="icon-btn player__play"
-                onClick={() => setPlaying((value) => !value)}
-                aria-label={playing ? "일시정지" : "재생"}
-              >
-                {playing ? (
-                  <Pause className="icon" size={20} strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <Play className="icon" size={20} strokeWidth={1.75} aria-hidden="true" />
-                )}
-              </button>
+              <span className="player__play-wrap">
+                <button
+                  type="button"
+                  className="icon-btn player__play"
+                  onClick={() => {
+                    if (!playing) ensureAudioGraph();
+                    setPlaying((value) => !value);
+                  }}
+                  aria-label={playing ? "일시정지" : "재생"}
+                >
+                  {playing ? (
+                    <Pause className="icon" size={20} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Play className="icon" size={20} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+                <PlayerWaveform analyser={analyser} playing={playing} />
+              </span>
               <button type="button" className="icon-btn" onClick={() => step(1)} aria-label="다음 곡">
                 <SkipForward className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
               </button>
