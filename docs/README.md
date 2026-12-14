@@ -62,6 +62,8 @@ modern / flat / professional(developer's profile) 사이트로 재구축하기 �
 | [07-build-and-deploy.md](./07-build-and-deploy.md) | 스크립트, 정적 자산, GitHub Actions 전환 |
 | [08-roadmap.md](./08-roadmap.md) | 단계별 마일스톤과 완료 기준 |
 | [09-risks-and-open-questions.md](./09-risks-and-open-questions.md) | 리스크, 결정 필요 사항, 비목표 |
+| [10-build-performance.md](./10-build-performance.md) | 빌드 구간 측정, 캐시/병렬화, 이 환경의 지연 |
+| [11-design-review.md](./11-design-review.md) | 비판적 디자인 리뷰와 채택한 수정 |
 
 ## 하위 호환성 원칙 (절대 조건)
 

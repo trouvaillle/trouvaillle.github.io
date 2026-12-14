@@ -56,7 +56,7 @@ echo "[build] typecheck"
 pnpm typecheck
 
 echo "[build] vite + ssg"
-pnpm build
+pnpm build:site
 
 echo "[build] verify"
 pnpm verify

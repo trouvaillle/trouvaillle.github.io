@@ -18,32 +18,41 @@ function readRenderPaths(): string[] {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   base: "/",
   publicDir: false,
   plugins: [
     react(),
-    viteStaticCopy({
-      targets: [
-        { src: "stage/app/**/*", dest: "app" },
-        { src: "assets", dest: "." },
-        { src: "contents", dest: "." },
-        { src: "favicon.png", dest: "." },
-        { src: "robots.txt", dest: "." },
-        { src: "stage/googleacf4b0f40f4c4953.html", dest: "." },
-      ],
-    }),
-  ],
+    // Dev only: serve source assets and the staged apps. The production build
+    // copies them in scripts/postbuild.ts instead (much faster than globbing
+    // 114MB through the plugin).
+    command === "serve"
+      ? viteStaticCopy({
+          targets: [
+            { src: "assets", dest: "." },
+            { src: "contents", dest: "." },
+            { src: "stage/app/*", dest: "app" },
+            { src: "favicon.png", dest: "." },
+            { src: "robots.txt", dest: "." },
+            { src: "stage/googleacf4b0f40f4c4953.html", dest: "." },
+          ],
+        })
+      : null,
+  ].filter(Boolean),
   build: {
     outDir: "dist",
     assetsInlineLimit: 4096,
     chunkSizeWarningLimit: 900,
+    reportCompressedSize: false,
+    minify: "esbuild",
+    cssMinify: "esbuild",
   },
   ssgOptions: {
     entry: "src/main.tsx",
     dirStyle: "nested",
     formatting: "none",
     beastiesOptions: false,
+    concurrency: 20,
     includedRoutes: () => readRenderPaths(),
   },
-});
+}));

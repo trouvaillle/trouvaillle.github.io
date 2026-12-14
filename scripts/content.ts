@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
@@ -18,6 +19,9 @@ const APP_DIR = path.join(ROOT, "_app");
 const ASSETS_DIR = path.join(ROOT, "assets");
 const GEN_DIR = path.join(ROOT, "stage");
 const OUT_DIR = path.join(ROOT, "src", "generated");
+const CACHE_DIR = path.join(ROOT, ".cache", "content");
+const CACHE_VERSION = 1;
+const POST_CONCURRENCY = 8;
 
 const POST_FILE_RE = /^(\d{4})-(\d{2})-(\d{2})-(.+)\.md$/i;
 
@@ -125,6 +129,20 @@ const dateLabelFormatter = new Intl.DateTimeFormat("en-CA", {
 
 function toDateLabel(date: Date): string {
   return dateLabelFormatter.format(date);
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }
 
 async function walk(dir: string): Promise<string[]> {
@@ -282,10 +300,33 @@ async function compilePost(file: string): Promise<CompiledPost | null> {
   const visible = toBool(fm.visible);
   const comments = toBool(fm.comments);
 
-  const shimmed = liquidShim(content, path.relative(ROOT, file));
-  const math = protectMath(shimmed);
-  let html = String(await processor.process(math.text));
-  html = math.restore(html);
+  // Cache the rendered HTML per source file. A warm cache makes `pnpm content`
+  // near-instant for unchanged posts (CI restores .cache/content as well).
+  const cacheKey = crypto
+    .createHash("sha1")
+    .update(`${CACHE_VERSION}\n${path.relative(ROOT, file)}\n${content}`)
+    .digest("hex");
+  const cacheFile = path.join(CACHE_DIR, `${cacheKey}.json`);
+
+  let html: string | undefined;
+  try {
+    const cached = JSON.parse(await fs.readFile(cacheFile, "utf8")) as { html?: string };
+    if (typeof cached.html === "string") {
+      html = cached.html;
+      cacheHits += 1;
+    }
+  } catch {
+    // Cache miss.
+  }
+
+  if (html === undefined) {
+    const shimmed = liquidShim(content, path.relative(ROOT, file));
+    const math = protectMath(shimmed);
+    html = math.restore(String(await processor.process(math.text)));
+    cacheMisses += 1;
+    await fs.mkdir(CACHE_DIR, { recursive: true });
+    await fs.writeFile(cacheFile, JSON.stringify({ html }), "utf8");
+  }
 
   const missing = await assertImagesExist(html, file);
   if (missing.length > 0) {
@@ -364,6 +405,71 @@ function buildCategoryTree(posts: PostMeta[]): { tree: CategoryNode[]; paths: st
 /* Apps                                                                       */
 /* -------------------------------------------------------------------------- */
 
+// Jekyll ran Liquid over these pages before; keep the handful of expressions
+// they use working instead of shipping raw `{{ ... }}` to the browser.
+function renderAppLiquid(
+  html: string,
+  ctx: { title: string; permalink: string; file: string },
+): string {
+  const values: Record<string, string> = {
+    "page.title": ctx.title,
+    "page.url": ctx.permalink,
+    "site.name": site.author.name,
+    "site.title": site.title,
+    "site.url": site.url,
+    "site.baseurl": "",
+  };
+
+  const rendered = html.replace(
+    /\{\{\s*([\w.]+)\s*(?:\|\s*default:\s*(?:"([^"]*)"|'([^']*)'))?\s*\}\}/g,
+    (_match, key: string, doubleQuoted: string | undefined, singleQuoted: string | undefined) => {
+      const value = values[key.toLowerCase()];
+      if (value !== undefined) return value;
+      if (doubleQuoted !== undefined) return doubleQuoted;
+      if (singleQuoted !== undefined) return singleQuoted;
+      throw new Error(`${ctx.file}: unsupported liquid expression {{ ${key} }}`);
+    },
+  );
+
+  const leftover = rendered.match(/\{\{|\{%/);
+  if (leftover) {
+    throw new Error(`${ctx.file}: unsupported liquid syntax near "${leftover[0]}"`);
+  }
+  return rendered;
+}
+
+const FRONTMATTER_RE = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+const TEXT_ASSET_EXT = new Set([
+  ".js",
+  ".mjs",
+  ".css",
+  ".json",
+  ".svg",
+  ".webmanifest",
+  ".txt",
+  ".xml",
+  ".dae",
+  ".gltf",
+  ".obj",
+  ".mtl",
+]);
+
+function stripFrontMatter(text: string): string {
+  return text.replace(FRONTMATTER_RE, "");
+}
+
+async function copyAppAsset(source: string, dest: string): Promise<void> {
+  if (TEXT_ASSET_EXT.has(path.extname(source).toLowerCase())) {
+    const raw = await fs.readFile(source, "utf8");
+    const stripped = stripFrontMatter(raw);
+    if (stripped !== raw) {
+      await fs.writeFile(dest, stripped, "utf8");
+      return;
+    }
+  }
+  await fs.copyFile(source, dest);
+}
+
 async function stageApps(): Promise<AppEntry[]> {
   const appOut = path.join(GEN_DIR, "app");
   await fs.rm(appOut, { recursive: true, force: true });
@@ -399,7 +505,12 @@ async function stageApps(): Promise<AppEntry[]> {
       ? path.join(appOut, name, "index.html")
       : path.join(appOut, `${name}.html`);
     await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, content.trimStart(), "utf8");
+    const html = renderAppLiquid(content.trimStart(), {
+      title: fm.title,
+      permalink,
+      file: path.relative(ROOT, file),
+    });
+    await fs.writeFile(target, html, "utf8");
 
     // Copy sibling assets (everything except app entry HTML documents).
     const sourceDir = path.dirname(file);
@@ -415,7 +526,7 @@ async function stageApps(): Promise<AppEntry[]> {
       const rel = path.relative(sourceDir, asset);
       const dest = path.join(appOut, name, rel);
       await fs.mkdir(path.dirname(dest), { recursive: true });
-      await fs.copyFile(asset, dest);
+      await copyAppAsset(asset, dest);
     }
 
     // Belt and braces: `/app/<name>` and `/app/<name>/` both resolve.
@@ -481,6 +592,8 @@ async function collectMusic(): Promise<MusicTrack[]> {
 }
 
 const warnings: string[] = [];
+let cacheHits = 0;
+let cacheMisses = 0;
 
 /* -------------------------------------------------------------------------- */
 /* Main                                                                       */
@@ -488,14 +601,14 @@ const warnings: string[] = [];
 
 export async function buildContent(): Promise<void> {
   warnings.length = 0;
+  cacheHits = 0;
+  cacheMisses = 0;
   const startedAt = Date.now();
 
   const postFiles = (await walk(POSTS_DIR)).filter((f) => POST_FILE_RE.test(path.basename(f)));
-  const compiled: CompiledPost[] = [];
-  for (const file of postFiles) {
-    const post = await compilePost(file);
-    if (post) compiled.push(post);
-  }
+  const compiled = (await mapLimit(postFiles, POST_CONCURRENCY, (file) => compilePost(file))).filter(
+    (post): post is CompiledPost => post !== null,
+  );
 
   const allPosts = compiled.map((p) => p.meta);
   allPosts.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
@@ -577,7 +690,8 @@ export async function buildContent(): Promise<void> {
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(2);
   console.log(
     `[content] ${allPosts.length} posts (${publicPosts.length} public), ` +
-      `${categoryPaths.length} categories, ${apps.length} apps, ${music.length} tracks in ${seconds}s`,
+      `${categoryPaths.length} categories, ${apps.length} apps, ${music.length} tracks in ${seconds}s ` +
+      `(render cache: ${cacheHits} hit / ${cacheMisses} miss)`,
   );
   for (const warning of warnings) console.warn(`[content] warning: ${warning}`);
 

@@ -24,9 +24,14 @@ jobs:
           node-version: 22
       - run: npm install -g pnpm@12.16.1
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: .cache/content
+          key: content-${{ hashFiles('_posts/**/*.md') }}
+          restore-keys: content-
       - run: pnpm content
       - run: pnpm typecheck
-      - run: pnpm build
+      - run: pnpm build:site
       - run: pnpm verify
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

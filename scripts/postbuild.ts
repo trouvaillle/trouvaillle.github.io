@@ -87,24 +87,44 @@ ${entries}
 `;
 }
 
+async function copyStaticAssets(): Promise<void> {
+  await fs.mkdir(DIST, { recursive: true });
+  const tasks: Promise<unknown>[] = [
+    fs.cp(path.join(ROOT, "assets"), path.join(DIST, "assets"), { recursive: true, force: true }),
+    fs.cp(path.join(ROOT, "contents"), path.join(DIST, "contents"), {
+      recursive: true,
+      force: true,
+    }),
+  ];
+
+  const stagedApps = path.join(ROOT, "stage/app");
+  if (await exists(stagedApps)) {
+    tasks.push(fs.cp(stagedApps, path.join(DIST, "app"), { recursive: true, force: true }));
+  }
+
+  for (const file of ["favicon.png", "robots.txt"]) {
+    const source = path.join(ROOT, file);
+    if (await exists(source)) tasks.push(fs.copyFile(source, path.join(DIST, file)));
+  }
+
+  const verificationSource = path.join(ROOT, "stage/googleacf4b0f40f4c4953.html");
+  if (await exists(verificationSource)) {
+    tasks.push(fs.copyFile(verificationSource, path.join(DIST, "googleacf4b0f40f4c4953.html")));
+  }
+
+  await Promise.all(tasks);
+}
+
 async function main(): Promise<void> {
   const manifest = JSON.parse(
     await fs.readFile(path.join(ROOT, "src/generated/content.json"), "utf8"),
   ) as Manifest;
 
+  await copyStaticAssets();
+
   await fs.writeFile(path.join(DIST, "sitemap.xml"), sitemap(manifest), "utf8");
   await fs.writeFile(path.join(DIST, "feed.xml"), feed(manifest), "utf8");
   await fs.writeFile(path.join(DIST, ".nojekyll"), "", "utf8");
-
-  // Static apps + ownership verification file must land at their legacy paths.
-  const appSource = path.join(ROOT, "stage/app");
-  if (await exists(appSource)) {
-    await fs.cp(appSource, path.join(DIST, "app"), { recursive: true, force: true });
-  }
-  const verificationSource = path.join(ROOT, "stage/googleacf4b0f40f4c4953.html");
-  if (await exists(verificationSource)) {
-    await fs.copyFile(verificationSource, path.join(DIST, "googleacf4b0f40f4c4953.html"));
-  }
 
   const nested404 = path.join(DIST, "404/index.html");
   if (await exists(nested404)) {

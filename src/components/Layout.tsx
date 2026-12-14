@@ -15,16 +15,10 @@ const NAV = [
 function ProfileCard() {
   return (
     <div className="profile">
-      <div className="profile__top">
-        <div className="profile__avatar" aria-hidden="true">
-          T
-        </div>
-        <div>
-          <div className="profile__name">{site.author.name}</div>
-          <div className="profile__role">{site.author.bio}</div>
-        </div>
+      <div className="profile__identity">
+        <div className="profile__name">{site.author.name}</div>
+        <div className="profile__role">{site.author.bio}</div>
       </div>
-      <p className="profile__bio">{site.description}. 백엔드와 데이터, 그리고 기록.</p>
       <div className="profile__meta">
         <MapPin className="icon" size={14} strokeWidth={1.75} aria-hidden="true" />
         {site.author.location}

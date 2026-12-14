@@ -48,9 +48,15 @@ window.onload = () => {
                     request.responseType = 'arraybuffer';
                     request.addEventListener('load', (event) => {
                         var request = event.target;
-                        var source = this.audioContext.createBufferSource();
-                        source.buffer = this.audioContext.createBuffer(request.response, false);
-                        controller.source = source;
+                        // `createBuffer(arrayBuffer, false)` was removed from the Web Audio
+                        // API; decode the mp3 into an AudioBuffer instead.
+                        this.audioContext.decodeAudioData(
+                            request.response.slice(0),
+                            (buffer) => {
+                                controller.buffer = buffer;
+                            },
+                            () => {}
+                        );
                     }, false);
                     request.send();
                 }
@@ -66,9 +72,11 @@ window.onload = () => {
             if (getMobileOperatingSystem() == "iOS") {
                 return;
             }
-            if (this.audioContext != null && this.sfxController[type].source != null) {
-                this.sfxController[type].source.noteOn(0);
-                this.sfxController[type].source.connect(this.audioContext.destination);
+            if (this.audioContext != null && this.sfxController[type].buffer != null) {
+                const source = this.audioContext.createBufferSource();
+                source.buffer = this.sfxController[type].buffer;
+                source.connect(this.audioContext.destination);
+                source.start(0);
             } else {
                 this.sfxController[type].pause();
                 this.sfxController[type].currentTime = 0;
