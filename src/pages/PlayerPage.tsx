@@ -25,6 +25,42 @@ export function PlayerPage() {
 
   const track = music[index];
 
+  const indexRef = useRef(index);
+  const playingRef = useRef(playing);
+  indexRef.current = index;
+  playingRef.current = playing;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === " ") {
+        event.preventDefault();
+        if (!playingRef.current) ensureAudioGraph();
+        setPlaying((value) => !value);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        ensureAudioGraph();
+        setIndex((i) => (i - 1 + music.length) % music.length);
+        setPlaying(true);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        ensureAudioGraph();
+        setIndex((i) => (i + 1) % music.length);
+        setPlaying(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const ensureAudioGraph = () => {
     const current = graphRef.current;
     if (current) {

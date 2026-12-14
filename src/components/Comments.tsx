@@ -14,17 +14,31 @@ export function Comments({ pathname }: { pathname: string }) {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    container.replaceChildren();
 
-    const script = document.createElement("script");
-    script.src = "https://utteranc.es/client.js";
-    script.async = true;
-    script.crossOrigin = "anonymous";
-    script.setAttribute("repo", site.comments.repo);
-    script.setAttribute("issue-term", site.comments.issueTerm);
-    script.setAttribute("label", "comment");
-    script.setAttribute("theme", preferredTheme());
-    container.appendChild(script);
+    const render = () => {
+      container.replaceChildren();
+      const script = document.createElement("script");
+      script.src = "https://utteranc.es/client.js";
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.setAttribute("repo", site.comments.repo);
+      script.setAttribute("issue-term", site.comments.issueTerm);
+      script.setAttribute("label", "comment");
+      script.setAttribute("theme", preferredTheme());
+      container.appendChild(script);
+    };
+
+    render();
+
+    const root = document.documentElement;
+    const observer = new MutationObserver((mutations) => {
+      if (mutations.some((mutation) => mutation.attributeName === "data-theme")) {
+        render();
+      }
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+
+    return () => observer.disconnect();
   }, [pathname]);
 
   return (
