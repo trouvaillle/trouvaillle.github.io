@@ -2,11 +2,11 @@ export const site = {
   url: "https://trouvaillle.github.io",
   base: "/",
   title: "Trouvaillle log.",
-  description: "All about code",
+  description: "서버와 데이터를 다루며 배운 것을 기록합니다.",
   locale: "ko-KR",
   author: {
     name: "Trouvaillle",
-    bio: "Back-end developer",
+    bio: "백엔드 개발자",
     location: "Seoul, Korea",
     github: "https://github.com/trouvaillle",
   },

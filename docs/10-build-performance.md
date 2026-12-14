@@ -26,10 +26,10 @@
    - `sha1(CACHE_VERSION + 경로 + 본문)` 키로 렌더된 HTML을 `.cache/content/<key>.json`에 저장.
    - 적중 시 Liquid/Math/Shiki를 건너뛴다. 이미지 검증은 그대로 수행한다.
    - `.cache/`는 gitignore. CI는 `actions/cache`로 `.cache/content`를 복원한다.
-2. **글 컴파일 병렬화** — `mapLimit(postFiles, 8, compilePost)`. Shiki 프로세서는 공유한다.
+2. **글 컴파일 병렬화**: `mapLimit(postFiles, 8, compilePost)`. Shiki 프로세서는 공유한다.
 3. **중복 `pnpm content` 제거**
    - `build` = `pnpm content && pnpm build:site`
-   - `build:site` = `vite-react-ssg build && pnpm postbuild`
+   - `build:site` = `vite-react-ssg build && pnpm site:postbuild`
    - `build.sh`와 워크플로는 `pnpm content` 1회 + `pnpm build:site`만 실행한다.
 4. **정적 자산 복사를 postbuild로 이동**
    - 빌드 중에는 `vite-plugin-static-copy`를 쓰지 않는다(dev 서버에서만 사용).

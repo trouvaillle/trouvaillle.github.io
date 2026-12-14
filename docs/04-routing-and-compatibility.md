@@ -55,7 +55,7 @@ permalink  = '/study/ai-engineering/ai-engineering-1-2/'
 
 | 항목 | 처리 |
 | --- | --- |
-| title/description | 페이지별. 글은 `title — Trouvaillle log.`, description은 excerpt |
+| title/description | 페이지별. 글은 `title · Trouvaillle log.`, description은 excerpt |
 | canonical | `site.url + permalink` (trailing slash 유지) |
 | OG/Twitter | 글별 title/description/url/type, 기본 이미지 `favicon`/`og` |
 | JSON-LD | 글: `BlogPosting`(headline, datePublished, author, url), 사이트: `WebSite` |
@@ -121,14 +121,14 @@ prerender되므로 **기존 URL에는 fallback이 필요 없다.** 아래 패턴
 
 사이트가 루트(`https://trouvaillle.github.io/`)이므로 `pathSegmentsToKeep = 0` 이다.
 
-### 방식 A — `index.html`을 `404.html`로 복사 (권장: 리다이렉트 없음)
+### 방식 A: `index.html`을 `404.html`로 복사 (권장: 리다이렉트 없음)
 
 - `dist/index.html`을 `dist/404.html`로 복사한다.
 - GitHub Pages가 `/foo` 요청에 `404.html`(앱 셸)을 응답하지만 **브라우저 URL은 `/foo` 그대로**다.
 - React Router가 `/foo`를 읽어 NotFound 또는 클라이언트 라우트를 렌더한다.
 - 장점: 추가 리다이렉트/깜빡임 없음. 단점: 초기 HTTP status는 404이며 정적 404 본문이 없다.
 
-### 방식 B — 쿼리 스트링 복구 (참고)
+### 방식 B: 쿼리 스트링 복구 (참고)
 
 사용자가 공유한 기법. `404.html`에서 경로를 쿼리로 바꿔 루트로 보내고, `index.html` head에서 복원한다.
 루트 사이트 기준 값은 `pathSegmentsToKeep = 0`.

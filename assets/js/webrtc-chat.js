@@ -181,10 +181,10 @@
                 // for pretty logging
                 console.debug(JSON.stringify(message, function(key, value) {
                     if (value && value.sdp) {
-                        console.log(value.sdp.type, '————', value.sdp.sdp);
+                        console.log(value.sdp.type, '----', value.sdp.sdp);
                         return '';
                     } else return value;
-                }, '————'));
+                }, '----'));
 
             // if someone shared SDP
             if (message.sdp && message.to == userid)

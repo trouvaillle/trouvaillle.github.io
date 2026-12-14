@@ -87,6 +87,59 @@ ${entries}
 `;
 }
 
+async function walkHtml(dir: string): Promise<string[]> {
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await walkHtml(full)));
+    } else if (entry.name.endsWith(".html")) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+// The apps are standalone pages, so the React footer never reaches them. Put a
+// small counter in the corner of every real app page (skip redirect aliases).
+async function addAppCounters(): Promise<void> {
+  const appRoot = path.join(DIST, "app");
+  if (!(await exists(appRoot))) return;
+
+  let added = 0;
+  const files = await walkHtml(appRoot);
+  await Promise.all(
+    files.map(async (file) => {
+      // /app/ is the React apps listing, not a standalone app page.
+      if (file === path.join(appRoot, "index.html")) return;
+
+      const html = await fs.readFile(file, "utf8");
+      if (html.includes("data-app-views") || /http-equiv=["']?refresh/i.test(html)) return;
+      if (!/\/body>/i.test(html)) return;
+
+      const rel = path.relative(appRoot, file).split(path.sep).join("/");
+      const route = rel.endsWith("index.html")
+        ? `/app/${rel.slice(0, -"index.html".length)}`
+        : `/app/${rel}`;
+      const key = `trouvaillle.github.io${route.replace(/\/+$/, "")}`;
+      const src =
+        `https://hits.sh/${key}.svg` +
+        "?label=views&style=flat-square&color=71717a&labelColor=3f3f46";
+      const snippet =
+        `<div data-app-views aria-hidden="true" style="position:fixed;right:10px;bottom:10px;` +
+        `z-index:2147483647;pointer-events:none;opacity:.65">` +
+        `<img src="${src.replace(/&/g, "&amp;")}" alt="" width="63" height="20" ` +
+        `style="display:block;height:20px;width:auto" loading="lazy" ` +
+        `onerror="this.parentNode.remove()"></div>`;
+
+      await fs.writeFile(file, html.replace(/<\/body>/i, `${snippet}\n</body>`), "utf8");
+      added += 1;
+    }),
+  );
+  console.log(`[postbuild] added view counters to ${added} app pages`);
+}
+
 async function copyStaticAssets(): Promise<void> {
   await fs.mkdir(DIST, { recursive: true });
   const tasks: Promise<unknown>[] = [
@@ -121,6 +174,7 @@ async function main(): Promise<void> {
   ) as Manifest;
 
   await copyStaticAssets();
+  await addAppCounters();
 
   await fs.writeFile(path.join(DIST, "sitemap.xml"), sitemap(manifest), "utf8");
   await fs.writeFile(path.join(DIST, "feed.xml"), feed(manifest), "utf8");

@@ -85,7 +85,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  console.log("[verify] OK — no missing URLs");
+  console.log("[verify] OK: no missing URLs");
 }
 
 main().catch((error: unknown) => {

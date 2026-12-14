@@ -83,11 +83,11 @@ export function PlayerPage() {
       <PageHead title="Player" description="블로그에 모아 둔 음악 플레이어" pathname="/player/" />
       <header className="page-head">
         <h1 className="page-head__title">Player</h1>
-        <p className="page-head__desc">{music.length}곡의 플레이리스트. 브라우저에서 바로 재생됩니다.</p>
+        <p className="page-head__desc">{music.length}곡을 브라우저에서 재생합니다.</p>
       </header>
 
       <div className="player">
-        <ol className="track-list">
+        <ol className="track-list" aria-label="재생 목록">
           {music.map((item, itemIndex) => (
             <li key={item.src}>
               <button
@@ -105,63 +105,68 @@ export function PlayerPage() {
           ))}
         </ol>
 
-        <aside className="player__panel" aria-label="재생">
-          <p className="player__now">Now playing</p>
-          <h2 className="player__title">{track.name}</h2>
+        <aside className="player__bar" aria-label="재생">
+          <input
+            className="player__range"
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={1}
+            value={Math.min(time, duration || 0)}
+            onChange={(event) => {
+              const nextTime = Number(event.target.value);
+              setTime(nextTime);
+              if (audioRef.current) audioRef.current.currentTime = nextTime;
+            }}
+            aria-label="재생 위치"
+          />
 
-          <div className="player__seek">
-            <input
-              type="range"
-              min={0}
-              max={duration || 0}
-              step={1}
-              value={Math.min(time, duration || 0)}
-              onChange={(event) => {
-                const nextTime = Number(event.target.value);
-                setTime(nextTime);
-                if (audioRef.current) audioRef.current.currentTime = nextTime;
-              }}
-              aria-label="재생 위치"
-            />
-            <div className="player__time">
-              <span>{formatTime(time)}</span>
-              <span>{formatTime(duration)}</span>
+          <div className="player__row">
+            <div className="player__info">
+              <p className="player__now">Now playing</p>
+              <h2 className="player__title">{track.name}</h2>
             </div>
-          </div>
 
-          <div className="player__controls">
-            <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label="이전 곡">
-              <SkipBack className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-btn player__play"
-              onClick={() => setPlaying((value) => !value)}
-              aria-label={playing ? "일시정지" : "재생"}
-            >
-              {playing ? (
-                <Pause className="icon" size={20} strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Play className="icon" size={20} strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </button>
-            <button type="button" className="icon-btn" onClick={() => step(1)} aria-label="다음 곡">
-              <SkipForward className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={cycleRepeat}
-              aria-label={`반복: ${repeatLabel}`}
-              title={`반복: ${repeatLabel}`}
-              style={repeat === "none" ? undefined : { color: "var(--accent)" }}
-            >
-              {repeat === "one" ? (
-                <Repeat1 className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Repeat className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </button>
+            <div className="player__controls">
+              <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label="이전 곡">
+                <SkipBack className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="icon-btn player__play"
+                onClick={() => setPlaying((value) => !value)}
+                aria-label={playing ? "일시정지" : "재생"}
+              >
+                {playing ? (
+                  <Pause className="icon" size={20} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Play className="icon" size={20} strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </button>
+              <button type="button" className="icon-btn" onClick={() => step(1)} aria-label="다음 곡">
+                <SkipForward className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="player__side">
+              <span className="player__time">
+                {formatTime(time)} / {formatTime(duration)}
+              </span>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={cycleRepeat}
+                aria-label={`반복: ${repeatLabel}`}
+                title={`반복: ${repeatLabel}`}
+                style={repeat === "none" ? undefined : { color: "var(--accent)" }}
+              >
+                {repeat === "one" ? (
+                  <Repeat1 className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Repeat className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           <audio

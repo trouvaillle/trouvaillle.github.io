@@ -87,7 +87,7 @@ visible: true           # false면 목록에서 제외, URL은 유지
 
 ## 6. 외부 의존성 / 계정
 
-- GitHub Pages (사용자 사이트) — 저장소 Settings에서 Pages 소스 변경 권한 필요.
+- GitHub Pages (사용자 사이트): 저장소 Settings에서 Pages 소스 변경 권한 필요.
 - utteranc.es 앱이 `trouvaillle/trouvaillle.github.io`에 설치되어 있어야 댓글 동작.
 - Google Search Console / Naver 웹마스터 소유확인 메타.
 - GA4 속성, AdSense 계정.

@@ -14,7 +14,7 @@ function Hero() {
       <p className="eyebrow">{site.author.bio}</p>
       <h1 className="hero__title">{site.author.name}</h1>
       <p className="hero__lead">
-        {site.description} — 백엔드 시스템, 데이터 파이프라인, 그리고 배운 것을 기록합니다.
+        서버와 데이터를 다루며 배운 것을 적습니다. 가끔 브라우저 게임도 만듭니다.
       </p>
       <ul className="hero__meta">
         <li>
@@ -53,7 +53,7 @@ export function HomePage() {
     <>
       <PageHead
         pathname={isFirst ? "/" : `/page${current}/`}
-        title={isFirst ? undefined : `Posts — page ${current}`}
+        title={isFirst ? undefined : `Posts · page ${current}`}
         description={site.description}
       />
       {isFirst ? <Hero /> : null}
@@ -61,7 +61,7 @@ export function HomePage() {
       <section className="section" aria-labelledby="posts-title">
         <div className="section__head">
           <h2 className="section__title" id="posts-title">
-            {isFirst ? "Recent posts" : `All posts — page ${current}`}
+            {isFirst ? "Recent posts" : `All posts · page ${current}`}
             <span className="side-nav__count">{pagination.totalPosts}</span>
           </h2>
           {isFirst && total > 1 ? (

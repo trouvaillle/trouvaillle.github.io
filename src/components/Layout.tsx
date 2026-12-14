@@ -4,6 +4,7 @@ import { ArrowUpRight, GitBranch, MapPin, Menu, Rss, X } from "lucide-react";
 import { site } from "../../site.config";
 import { categories } from "../content";
 import { ThemeToggle } from "./ThemeToggle";
+import { ViewCounter } from "./ViewCounter";
 
 const NAV = [
   { label: "Posts", to: "/" },
@@ -187,10 +188,13 @@ export function Layout() {
           </main>
         </div>
 
-        <footer className="footer">
+        <footer
+          className={`footer${pathname.replace(/\/+$/, "") === "/player" ? " footer--player" : ""}`}
+        >
           <div className="container footer__inner">
-            <span>© {site.author.name}. Built with React &amp; Vite.</span>
+            <span>© {site.author.name}</span>
             <div className="footer__links">
+              <ViewCounter />
               <a href={site.author.github}>
                 <GitBranch className="icon" size={16} strokeWidth={1.75} aria-hidden="true" />
                 GitHub

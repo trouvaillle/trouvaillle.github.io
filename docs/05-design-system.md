@@ -5,14 +5,14 @@
 
 ## 1. 디자인 원칙
 
-1. **Flat first** — 그림자/그라디언트/글로시 효과 없음. 깊이는 1px 보더와 배경 명도차로만.
-2. **Monotone base + 최소 액센트** — black/grey/white가 기본. navy/blue/sky blue를 소량만.
-3. **Typography-led** — 장식 대신 위계(크기/굵기/자간/행간)로 정보를 구조화.
-4. **Developer profile** — 사람이 먼저 보이는 히어로(이름/역할/위치/링크), 그다음 작업물(앱/글).
-5. **Content over chrome** — 읽기 화면에서 UI는 물러난다. 보더/구분선 최소, 본문 폭 65–75ch.
-6. **Quiet motion** — 120–160ms, 상태 변화만. reduced-motion 존중.
-7. **One icon language** — Lucide 선형 아이콘만, 1.5–2px stroke, 라벨과 함께.
-8. **Accessible by default** — 시맨틱, 키보드, 대비 4.5:1, 포커스 링 명확.
+1. **Flat first**: 그림자/그라디언트/글로시 효과 없음. 깊이는 1px 보더와 배경 명도차로만.
+2. **Monotone base + 최소 액센트**: black/grey/white가 기본. navy/blue/sky blue를 소량만.
+3. **Typography-led**: 장식 대신 위계(크기/굵기/자간/행간)로 정보를 구조화.
+4. **Developer profile**: 사람이 먼저 보이는 히어로(이름/역할/위치/링크), 그다음 작업물(앱/글).
+5. **Content over chrome**: 읽기 화면에서 UI는 물러난다. 보더/구분선 최소, 본문 폭 65–75ch.
+6. **Quiet motion**: 120–160ms, 상태 변화만. reduced-motion 존중.
+7. **One icon language**: Lucide 선형 아이콘만, 1.5–2px stroke, 라벨과 함께.
+8. **Accessible by default**: 시맨틱, 키보드, 대비 4.5:1, 포커스 링 명확.
 
 ## 2. 컬러: Monotone + Navy/Blue/Sky
 
@@ -252,7 +252,7 @@ export function Icon({ as: C, size = 18, ...p }: IconProps) {
 - 표: 헤더 배경 `--bg-subtle`, 1px 보더, 가로 스크롤 래퍼.
 - 이미지: `max-width: 100%`, radius `--radius-md`, 캡션(`p > em` 또는 figure) muted.
 - 인라인 코드: `--inline-code-bg`, mono, 0.9em.
-- 코드블록: `--code-bg` 고정(테마와 무관하게 어두운 코드 또는 라이트 토큰 — Phase 3에서 결정),
+- 코드블록: `--code-bg` 고정(테마와 무관하게 어두운 코드 또는 라이트 토큰: Phase 3에서 결정),
   상단에 언어 라벨 + 복사 버튼, 가로 스크롤.
 - 각주/체크박스/수식: 레이아웃 깨짐 없이 수용.
 

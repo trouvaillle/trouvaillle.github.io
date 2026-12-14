@@ -3,7 +3,7 @@
 각 Phase는 **독립 PR**로 진행하고, 완료 기준(Exit)을 만족해야 다음으로 넘어간다.
 디자인은 그린필드, 기능/URL은 기존과 호환.
 
-## Phase 0 — 동결 & 인벤토리
+## Phase 0: 동결 & 인벤토리
 
 - [ ] `legacy-jekyll` 브랜치 + `pre-vite` 태그 생성
 - [ ] `_site`에서 URL 목록 추출 → `docs/url-inventory.json` 고정
@@ -13,7 +13,7 @@
 
 **Exit:** URL 인벤토리와 롤백 수단이 준비됨.
 
-## Phase 1 — 스캐폴딩 & 기술 검증
+## Phase 1: 스캐폴딩 & 기술 검증
 
 - [ ] `pnpm init`, Vite + React + TS(strict) 구성
 - [ ] `vite-react-ssg` 스파이크: 정적 라우트 3개(홈/글1/카테고리1) 프리렌더 확인
@@ -23,7 +23,7 @@
 
 **Exit:** `pnpm build`로 3개 페이지가 실제 HTML로 생성되고 테마 전환이 동작.
 
-## Phase 2 — 콘텐츠 파이프라인
+## Phase 2: 콘텐츠 파이프라인
 
 - [ ] `scripts/content.ts`: frontmatter 파싱/검증, slug/permalink 계산
 - [ ] Liquid shim(`relative_url`, `raw`), 이미지 참조 검증
@@ -34,7 +34,7 @@
 
 **Exit:** 51개 글 + 카테고리 + 앱/음악 manifest가 오류 없이 생성됨.
 
-## Phase 3 — 코어 UI (신규 디자인)
+## Phase 3: 코어 UI (신규 디자인)
 
 - [ ] `SiteHeader`, `MobileNav`, `ProfileCard`, `SidebarNav`, `Footer`
 - [ ] `Home`(프로필 히어로 + 앱 + 최근 글 + 카테고리)
@@ -46,7 +46,7 @@
 
 **Exit:** 주요 화면이 신규 디자인으로 렌더되고 라이트/다크/시스템 모두 자연스러움.
 
-## Phase 4 — 앱 & 플레이어
+## Phase 4: 앱 & 플레이어
 
 - [ ] `scripts/content.ts`에서 `_app` 프론트매터 제거 + `.gen/app` 스테이징
 - [ ] static-copy로 `dist/app` 생성, `.html` + 디렉터리 인덱스 이중 경로
@@ -56,7 +56,7 @@
 
 **Exit:** 15개 노출 앱과 플레이어가 기존 경로에서 동작.
 
-## Phase 5 — SEO / 피드 / 부가기능
+## Phase 5: SEO / 피드 / 부가기능
 
 - [ ] 페이지별 head(title/description/canonical/OG/Twitter/JSON-LD)
 - [ ] `sitemap.xml`, `feed.xml`, `robots.txt`, `404.html`, `.nojekyll`
@@ -66,7 +66,7 @@
 
 **Exit:** `pnpm verify` 누락 0, 대표 페이지 메타/Lighthouse SEO 통과.
 
-## Phase 6 — 배포 전환
+## Phase 6: 배포 전환
 
 - [ ] `deploy.yml` 추가, Pages Source를 GitHub Actions로 변경
 - [ ] main push → 배포 성공, 커스텀 도메인 없음 확인
@@ -76,7 +76,7 @@
 
 **Exit:** 운영 도메인에서 신규 사이트가 기존 URL을 모두 서비스.
 
-## Phase 7 — 정리
+## Phase 7: 정리
 
 - [ ] Jekyll 산출물/설정/스크립트 삭제([07](./07-build-and-deploy.md) 목록)
 - [ ] `_config.yml` → `site.config.ts` 완전 이관

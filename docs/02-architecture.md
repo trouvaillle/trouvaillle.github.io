@@ -178,7 +178,7 @@ export const site = {
 ```
 pnpm content      # 1) md/app → src/generated/**, .gen/app/**
 pnpm build        # 2) content 2-1) + vite build + SSG prerender → dist/
-pnpm postbuild    # 3) sitemap.xml, feed.xml, robots.txt, .nojekyll, 정적 검증 보정
+pnpm site:postbuild    # 3) sitemap.xml, feed.xml, robots.txt, .nojekyll, 정적 검증 보정
 pnpm verify       # 4) URL 인벤토리 diff + 링크 검사
 ```
 

@@ -6,13 +6,13 @@ export function CategoryIndexPage() {
     <>
       <PageHead
         title="Categories"
-        description="모든 글을 주제별로 모아 봅니다."
+        description="글을 주제별로 모았습니다."
         pathname="/category/"
       />
       <header className="page-head">
         <h1 className="page-head__title">Categories</h1>
         <p className="page-head__desc">
-          {pagination.totalPosts}개의 공개 글을 {categories.length}개 주제로 정리했습니다.
+          공개 글 {pagination.totalPosts}개를 {categories.length}개 주제로 나눴습니다.
         </p>
       </header>
 

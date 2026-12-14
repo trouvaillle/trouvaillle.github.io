@@ -18,7 +18,7 @@ export function PageHead({
   published,
   noindex = false,
 }: PageHeadProps) {
-  const fullTitle = title ? `${title} — ${site.title}` : site.title;
+  const fullTitle = title ? `${title} · ${site.title}` : site.title;
   const canonical = absoluteUrl(pathname);
 
   return (

@@ -17,9 +17,9 @@
 
 두 방향을 비교했다.
 
-- A. **Editorial journal (현재 계승)** — 텍스트 중심, 1px 보더, 단일 블루 액센트,
+- A. **Editorial journal (현재 계승)**: 텍스트 중심, 1px 보더, 단일 블루 액센트,
   넓은 여백, 카테고리 LNB. 정보 밀도가 높고 글이 주인공이다.
-- B. **Dashboard cards** — 큰 카드/통계/그라디언트 강조, 상단 요약 패널.
+- B. **Dashboard cards**: 큰 카드/통계/그라디언트 강조, 상단 요약 패널.
 
 B는 앱/글 수가 적은 이 사이트에서 빈 공간만 늘리고, "기록" 성격과 맞지 않는다.
 A를 유지하되 위 5가지를 고쳐 **A-리파인**으로 간다. 새 색·새 폰트·새 아이콘 세트는
@@ -27,9 +27,9 @@ A를 유지하되 위 5가지를 고쳐 **A-리파인**으로 간다. 새 색·�
 
 ## 3. 바뀐 파일
 
-- `src/components/Layout.tsx` — 아바타/중복 소개 제거, 아이덴티티 블록 단순화
-- `src/components/AppCard.tsx` — `ArrowRight`, 제목/날짜 구조 분리
-- `src/styles/global.css` — 프로필 정리, 카드 정렬/호버, 모바일 히어로 조정
+- `src/components/Layout.tsx`: 아바타/중복 소개 제거, 아이덴티티 블록 단순화
+- `src/components/AppCard.tsx`: `ArrowRight`, 제목/날짜 구조 분리
+- `src/styles/global.css`: 프로필 정리, 카드 정렬/호버, 모바일 히어로 조정
 
 ## 4. 남은 확인
 
