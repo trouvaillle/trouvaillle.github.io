@@ -6,6 +6,7 @@ import {
   CONFIG,
   DISTRICTS,
   LANE_X,
+  MISSIONS,
   ROAD_HALF,
   districtForZ,
   weightedTraffic,
@@ -77,6 +78,9 @@ export class Game {
       boostSound: false,
       nextPickupZ: 150,
       hitCooldown: 0,
+      mission: null,
+      missionsDone: 0,
+      crashedSinceGate: false,
     };
   }
 
@@ -434,7 +438,7 @@ export class Game {
       baseSpeed: 0,
       passed: false,
       dead: false,
-      laneTimer: rand(3, 10),
+      laneTimer: rand(3, 10) / (1 + (this.run?.gateIndex || 0) * 0.05),
       spin: 0,
       brakeTimer: rand(1, 4),
       braking: false,
@@ -456,7 +460,11 @@ export class Game {
     const r = this.run;
     const desired = Math.min(
       CONFIG.traffic.countMax,
-      Math.round(CONFIG.traffic.countStart + (r.distance / 1000) * CONFIG.traffic.countPerKm),
+      Math.round(
+        CONFIG.traffic.countStart +
+          (r.distance / 1000) * CONFIG.traffic.countPerKm +
+          r.gateIndex * CONFIG.gameplay.heatPerGate,
+      ),
     );
     let alive = 0;
     for (const car of this.traffic) if (!car.dead) alive += 1;
@@ -508,7 +516,7 @@ export class Game {
       // occasional lane change
       car.laneTimer -= dt;
       if (car.laneTimer <= 0) {
-        car.laneTimer = rand(5, 14);
+        car.laneTimer = rand(5, 14) / (1 + r.gateIndex * 0.05);
         if (Math.random() < 0.4) {
           const dir = Math.random() < 0.5 ? -1 : 1;
           const next = clamp(car.lane + dir, 0, CONFIG.road.lanes - 1);
@@ -549,6 +557,7 @@ export class Game {
     this.run.z = 0;
     this.run.speed = CONFIG.player.startSpeed;
     this.run.boost = 40;
+    this.run.mission = this.newMission(null);
 
     this.world.update(0, 0, 0);
     this.spawnInitialTraffic();
@@ -626,6 +635,8 @@ export class Game {
       topSpeed: this.run.topSpeed,
       nearMisses: this.run.nearMisses,
       chips: this.run.chips,
+      missions: this.run.missionsDone,
+      heat: this.run.gateIndex,
       reason,
       newBest,
     });
@@ -656,6 +667,7 @@ export class Game {
         this.state = 'playing';
         this.countdownEl?.classList.remove('show');
         this.audio.resume();
+        if (this.run.mission) this.hud.notify('MISSION', 'info', this.missionText());
       }
       this.updateMenuCamera(dt, true);
       this.world.update(r.z, dt, this.clock.time);
@@ -700,7 +712,13 @@ export class Game {
       r.combo = 1;
       r.comboTimer = 0;
     }
-    r.score += r.speed * dt * CONFIG.gameplay.scorePerMetre * (1 + (r.combo - 1) * 0.12);
+    r.score +=
+      r.speed *
+      dt *
+      CONFIG.gameplay.scorePerMetre *
+      (1 + (r.combo - 1) * 0.12) *
+      (1 + r.gateIndex * CONFIG.gameplay.heatScorePerGate);
+    this.updateMission();
     r.boost = Math.min(100, r.boost + CONFIG.gameplay.boostRegen * dt);
     r.invuln = Math.max(0, r.invuln - dt);
     r.hitCooldown = Math.max(0, r.hitCooldown - dt);
@@ -955,6 +973,7 @@ export class Game {
     r.boost = Math.max(0, r.boost - 18);
     r.combo = 1;
     r.comboTimer = 0;
+    r.crashedSinceGate = true;
     r.invuln = CONFIG.player.invuln;
     r.timeLeft = Math.max(0, r.timeLeft - 1.6);
     this.shake = Math.min(1.4, 0.7 + force * 0.4);
@@ -1016,16 +1035,122 @@ export class Game {
     });
   }
 
+  /* ------------------------------------------------------------------------ */
+  /* Missions (rotating run objectives)                                       */
+  /* ------------------------------------------------------------------------ */
+
+  newMission(prevKey) {
+    const r = this.run;
+    const pool = MISSIONS.filter((m) => m.key !== prevKey);
+    const base = pool[Math.floor(Math.random() * pool.length)];
+    return {
+      ...base,
+      peak: 0,
+      peakCombo: 1,
+      startDistance: r.distance,
+      startNear: r.nearMisses,
+      startChips: r.chips,
+    };
+  }
+
+  missionProgress() {
+    const r = this.run;
+    const m = r.mission;
+    if (!m) return 0;
+    switch (m.key) {
+      case 'nearMiss':
+        return r.nearMisses - m.startNear;
+      case 'chips':
+        return r.chips - m.startChips;
+      case 'speed':
+        return m.peak || 0;
+      case 'distance':
+        return Math.max(0, r.distance - m.startDistance);
+      case 'combo':
+        return m.peakCombo || 1;
+      default:
+        return 0;
+    }
+  }
+
+  missionText() {
+    const m = this.run.mission;
+    if (!m) return '';
+    const p = this.missionProgress();
+    if (m.key === 'speed') {
+      return `${m.label} ${Math.round(p * 3.6)}/${Math.round(m.target * 3.6)} KM/H`;
+    }
+    if (m.key === 'distance') {
+      return `${m.label} ${Math.floor(p)}/${m.target}M`;
+    }
+    if (m.key === 'combo') {
+      return `${m.label} x${Math.min(Math.floor(p), m.target)}/${m.target}`;
+    }
+    return `${m.label} ${Math.floor(p)}/${m.target}`;
+  }
+
+  updateMission() {
+    const r = this.run;
+    const m = r.mission;
+    if (!m) return;
+    m.peak = Math.max(m.peak || 0, r.speed);
+    m.peakCombo = Math.max(m.peakCombo || 1, r.combo);
+    if (this.missionProgress() < m.target) return;
+
+    const gp = CONFIG.gameplay;
+    r.missionsDone += 1;
+    r.timeLeft = Math.min(99, r.timeLeft + gp.missionTime);
+    r.score += gp.missionScore;
+    r.boost = Math.min(100, r.boost + gp.missionBoost);
+    this.audio.checkpoint();
+    this.hud.notify(
+      'MISSION CLEAR',
+      'checkpoint',
+      `+${gp.missionTime}s  +${fmtInt(gp.missionScore)}  BOOST +${gp.missionBoost}`,
+    );
+    this.particles.emit(this.tmpVec.set(r.x, 1.3, r.z), {
+      count: 26,
+      color: [0xffd36b, 0x5ee7ff, 0xffffff],
+      speed: 8,
+      size: 18,
+      life: 0.9,
+      gravity: -3,
+      spread: 1.4,
+    });
+    r.mission = this.newMission(m.key);
+    this.hud.notify('MISSION', 'info', this.missionText());
+  }
+
   checkCheckpoints() {
     const r = this.run;
     const next = (r.gateIndex + 1) * CONFIG.gameplay.checkpointEvery;
     if (r.z >= next) {
       r.gateIndex += 1;
-      r.timeLeft = Math.min(99, r.timeLeft + CONFIG.gameplay.checkpointTime);
-      r.score += CONFIG.gameplay.checkpointScore;
-      r.hp = Math.min(CONFIG.player.maxHp, r.hp + CONFIG.gameplay.checkpointRepair);
+      const gp = CONFIG.gameplay;
+      let bonusTime = gp.checkpointTime;
+      let bonusScore = gp.checkpointScore;
+      const tags = [];
+      // FLOW: cross the gate at boost pace. CLEAN: no crash since last gate
+      // (skipped on the first gate so it is earned, not gifted).
+      if (r.speed >= gp.flowSpeed) {
+        bonusTime += gp.flowTime;
+        bonusScore += gp.flowScore;
+        tags.push('FLOW');
+      }
+      if (!r.crashedSinceGate && r.gateIndex >= 2) {
+        bonusScore += gp.cleanScore;
+        tags.push('CLEAN');
+      }
+      r.crashedSinceGate = false;
+      r.timeLeft = Math.min(99, r.timeLeft + bonusTime);
+      r.score += bonusScore;
+      r.hp = Math.min(CONFIG.player.maxHp, r.hp + gp.checkpointRepair);
       this.audio.checkpoint();
-      this.hud.notify('CHECKPOINT', 'checkpoint', `+${CONFIG.gameplay.checkpointTime}s  +${fmtInt(CONFIG.gameplay.checkpointScore)}`);
+      this.hud.notify(
+        'CHECKPOINT',
+        'checkpoint',
+        `+${bonusTime}s  +${fmtInt(bonusScore)}${tags.length ? `  ${tags.join(' + ')}` : ''}  HEAT ${r.gateIndex}`,
+      );
       this.particles.emit(this.tmpVec.set(r.x, 1.4, next), {
         count: 30,
         color: [0x5ee7ff, 0xffffff, 0x7dffb0],
@@ -1076,6 +1201,8 @@ export class Game {
       accent: district.accent,
       checkpointProgress: clamp01(1 - (nextGate - r.z) / CONFIG.gameplay.checkpointEvery),
       checkpointRemaining: Math.max(0, nextGate - r.z),
+      heat: r.gateIndex,
+      missionText: this.missionText(),
       nextGateZ: nextGate - r.z,
       playerX: r.x,
       traffic,

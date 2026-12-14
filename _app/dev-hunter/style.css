@@ -612,6 +612,34 @@ body.in-menu .hud-frame {
   color: var(--muted);
 }
 
+/* Rotating run mission (goal + progress, always visible while driving) */
+.mission-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: 600 9px/1.4 var(--font-mono);
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+
+.mission-tag {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--district, #5ee7ff);
+  letter-spacing: 0.22em;
+}
+
+.mission-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  letter-spacing: 0.14em;
+}
+
 /* Combo ------------------------------------------------------------------ */
 
 .combo {

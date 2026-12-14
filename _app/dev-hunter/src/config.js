@@ -51,6 +51,19 @@ export const CONFIG = {
     pickupSpacing: 150,
     offroadDps: 15,
     maxPickups: 14,
+    // Rotating run missions: complete one, get the next (loop depth).
+    missionTime: 6,
+    missionScore: 1200,
+    missionBoost: 25,
+    // Checkpoint bonuses: crossing fast (FLOW) or crash-free (CLEAN).
+    flowSpeed: 62,
+    flowTime: 4,
+    flowScore: 600,
+    cleanScore: 500,
+    // HEAT rises one level per checkpoint: denser traffic, more lane
+    // changes, and a growing distance-score multiplier.
+    heatPerGate: 1,
+    heatScorePerGate: 0.05,
   },
   traffic: {
     spawnMin: 150,
@@ -260,6 +273,15 @@ export const TRAFFIC_TYPES = [
   { key: 'ambulance', weight: 2, speed: [28, 40] },
   { key: 'firetruck', weight: 1, speed: [22, 30] },
   { key: 'race-future', weight: 2, speed: [33, 46] },
+];
+
+/** Rotating run objectives. `target` is in metres/sec for speed, metres for distance. */
+export const MISSIONS = [
+  { key: 'nearMiss', label: 'NEAR MISS', target: 3 },
+  { key: 'chips', label: 'DATA CHIPS', target: 6 },
+  { key: 'speed', label: 'TOP SPEED', target: 64 },
+  { key: 'distance', label: 'DRIVE', target: 700 },
+  { key: 'combo', label: 'COMBO', target: 5 },
 ];
 
 export function weightedTraffic(random) {

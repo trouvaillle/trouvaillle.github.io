@@ -246,6 +246,65 @@ const near = await evaluate(`(() => {
 })()`);
 console.log('near miss:', JSON.stringify(near));
 
+// --- Loop depth: rotating missions, checkpoint FLOW/CLEAN, HEAT --------
+// Snapshot so the run continues undisturbed afterwards.
+const loopSnap = `const snap = { z: g.run.z, gateIndex: g.run.gateIndex, score: g.run.score, timeLeft: g.run.timeLeft, speed: g.run.speed, crashed: g.run.crashedSinceGate, mission: g.run.mission, missionsDone: g.run.missionsDone, nearMisses: g.run.nearMisses, chips: g.run.chips, combo: g.run.combo };`;
+console.log('mission nearMiss clear:', JSON.stringify(await evaluate(`(() => {
+  const g = window.__DEV_HUNTER__;
+  ${loopSnap}
+  const done0 = g.run.missionsDone;
+  const fake = { x: g.run.x, z: g.run.z + 6 };
+  g.run.mission = { key: 'nearMiss', label: 'NEAR MISS', target: 2, peak: 0, peakCombo: 1, startDistance: g.run.distance, startNear: g.run.nearMisses, startChips: g.run.chips };
+  g.nearMiss(fake, 0.4);
+  g.updateMission();
+  const midProgress = g.missionProgress();
+  g.nearMiss(fake, 0.4);
+  g.updateMission();
+  const out = {
+    midProgress,
+    missionsDelta: g.run.missionsDone - done0,
+    nextKey: g.run.mission?.key,
+    hudMission: document.getElementById('hud-mission')?.textContent,
+    restored: (Object.assign(g.run, snap), true),
+  };
+  return out;
+})()`)));
+console.log('mission speed clear:', JSON.stringify(await evaluate(`(() => {
+  const g = window.__DEV_HUNTER__;
+  const done0 = g.run.missionsDone;
+  g.run.mission = { key: 'speed', label: 'TOP SPEED', target: 64, peak: 0, peakCombo: 1, startDistance: g.run.distance, startNear: g.run.nearMisses, startChips: g.run.chips };
+  g.run.speed = 70;
+  g.updateMission();
+  const out = { missionsDelta: g.run.missionsDone - done0, nextKey: g.run.mission?.key };
+  g.run.speed = 50;
+  return out;
+})()`)));
+console.log('checkpoint FLOW+CLEAN+HEAT:', JSON.stringify(await evaluate(`(() => {
+  const g = window.__DEV_HUNTER__;
+  const s0 = g.run.score;
+  g.run.gateIndex = 1;
+  g.run.z = 1005;
+  g.run.speed = 70;
+  g.run.crashedSinceGate = false;
+  g.run.timeLeft = 20;
+  g.checkCheckpoints();
+  const out = {
+    gateIndex: g.run.gateIndex,
+    timeLeft: g.run.timeLeft,
+    scoreDelta: Math.round(g.run.score - s0),
+    heat: g.hudState().heat,
+    missionText: g.hudState().missionText,
+  };
+  g.run.gateIndex = 0;
+  g.run.z = 60;
+  g.run.speed = 50;
+  g.run.timeLeft = 30;
+  return out;
+})()`)));
+
+// Restore a sane mission for the pause/results tail of the run.
+await evaluate(`(() => { const g = window.__DEV_HUNTER__; if (!g.run.mission) g.run.mission = g.newMission(null); return g.run.mission.key; })()`);
+
 await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', {code:'KeyP'}))`);
 await sleep(500);
 console.log('pause:', JSON.stringify(await evaluate(`({ state: window.__DEV_HUNTER__.state, screen: document.querySelector('.screen.visible')?.id })`)));
@@ -284,8 +343,15 @@ console.log('garage return:', JSON.stringify(await evaluate(`({ state: window.__
 // --- mobile layout (fresh load with touch emulation) ----------------------
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-await send('Page.navigate', { url: GAME_URL });
-await waitFor('window.__DEV_HUNTER__?.state === "menu"', 90000);
+// Same occasional headless boot stall as the landscape re-navigation: retry.
+let mobileReady = false;
+for (let attempt = 0; attempt < 3 && !mobileReady; attempt += 1) {
+  await evaluate(`window.__navMark = 1`).catch(() => {});
+  await send('Page.navigate', { url: GAME_URL });
+  mobileReady = await waitFor(`!window.__navMark && window.__DEV_HUNTER__?.state === "menu"`, 45000);
+  if (!mobileReady) console.log(`mobile nav attempt ${attempt + 1}: not ready`);
+}
+console.log('mobile ready:', mobileReady);
 await sleep(500);
 console.log('mobile menu:', JSON.stringify(await evaluate(`(() => {
   const s = document.getElementById('screen-start');

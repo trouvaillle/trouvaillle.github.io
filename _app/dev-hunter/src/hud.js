@@ -43,6 +43,7 @@ export class Hud {
       boostText: $('hud-boost-text'),
       checkpointFill: $('checkpoint-fill'),
       checkpointLabel: $('checkpoint-label'),
+      mission: $('hud-mission'),
       notices: $('notifications'),
       damage: $('damage-vignette'),
       speedo: $('speedo-canvas'),
@@ -357,6 +358,7 @@ export class Hud {
     const cpFrac = clamp01(s.checkpointProgress);
     if (this.el.checkpointFill) this.el.checkpointFill.style.transform = `scaleX(${cpFrac})`;
     setText(this.el.checkpointLabel, `NEXT CHECKPOINT ${formatDistance(s.checkpointRemaining)}`);
+    setText(this.el.mission, s.missionText || '—');
 
     this.drawSpeedo(s);
     this.drawMinimap(s);
@@ -566,7 +568,10 @@ export class Hud {
     setText(this.el.overTop, `${Math.round(data.topSpeed * 3.6)} km/h`);
     setText(this.el.overNear, String(data.nearMisses));
     setText(this.el.overChips, String(data.chips));
-    setText(this.el.overReason, data.reason);
+    setText(
+      this.el.overReason,
+      data.missions > 0 ? `${data.reason} · ${data.missions} MISSION${data.missions === 1 ? '' : 'S'}` : data.reason,
+    );
     this.el.overNewBest?.classList.toggle('visible', !!data.newBest);
     this.setBest(data.best, data.newBest);
     this.showScreen('over');
