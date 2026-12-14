@@ -185,6 +185,43 @@ console.log('steer drag left:', JSON.stringify(await evaluate(`(() => {
   return { pointerSteer: +steer.toFixed(2), dx: +(g.run.x - x0).toFixed(2) };
 })()`)));
 
+// Vertical drag = speed: push up throttles, pull down brakes (left thumb),
+// while the right-thumb BOOST button stays independent.
+console.log('speed drag up (throttle):', JSON.stringify(await evaluate(`(() => {
+  const g = window.__DEV_HUNTER__;
+  const canvas = document.getElementById('game-canvas');
+  g.run.x = 0; g.run.speed = 50;
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, clientX: 200, clientY: 420, bubbles: true }));
+  canvas.dispatchEvent(new PointerEvent('pointermove', { pointerId: 9, clientX: 200, clientY: 260, bubbles: true }));
+  const axis = g.input.speedAxis;
+  ${steerSteps}
+  const speedAfter = +g.run.speed.toFixed(1);
+  canvas.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, clientX: 200, clientY: 260, bubbles: true }));
+  return { axis: +axis.toFixed(2), released: g.input.pointerSpeed, speedAfter };
+})()`)));
+console.log('speed drag down (brake):', JSON.stringify(await evaluate(`(() => {
+  const g = window.__DEV_HUNTER__;
+  const canvas = document.getElementById('game-canvas');
+  g.run.x = 0; g.run.speed = 50;
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 10, clientX: 200, clientY: 260, bubbles: true }));
+  canvas.dispatchEvent(new PointerEvent('pointermove', { pointerId: 10, clientX: 200, clientY: 420, bubbles: true }));
+  const axis = g.input.speedAxis;
+  const brakingBefore = axis;
+  ${steerSteps}
+  const speedAfter = +g.run.speed.toFixed(1);
+  canvas.dispatchEvent(new PointerEvent('pointerup', { pointerId: 10, clientX: 200, clientY: 420, bubbles: true }));
+  return { axis: +axis.toFixed(2), braking: brakingBefore < -0.08 || g.run.braking, speedAfter };
+})()`)));
+console.log('speed keyboard axis:', JSON.stringify(await evaluate(`(() => {
+  const g = window.__DEV_HUNTER__;
+  const fire = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
+  fire('keydown', 'ArrowUp'); const up = g.input.speedAxis;
+  fire('keyup', 'ArrowUp');
+  fire('keydown', 'ArrowDown'); const down = g.input.speedAxis;
+  fire('keyup', 'ArrowDown');
+  return { up, down, neutral: g.input.speedAxis };
+})()`)));
+
 // Desktop HUD must have no pairwise overlaps between major zones.
 console.log('desktop hud overlaps:', JSON.stringify(await evaluate(`(() => {
   const sels = ['.hud-top', '.speedo-panel', '.minimap-panel', '.hud-bottom', '.combo', '.notifications'];
@@ -282,15 +319,16 @@ console.log('mobile hud:', JSON.stringify(await evaluate(`(() => {
   const r = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; };
   const overlap = (a, b) => a && b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const meters = r('.hud-bottom');
-  const sels = ['.hud-top', '.speedo-panel', '.minimap-panel', '.hud-bottom', '#touch-brake', '#touch-boost', '.combo', '.notifications'];
+  const sels = ['.hud-top', '.speedo-panel', '.minimap-panel', '.hud-bottom', '#touch-boost', '.combo', '.notifications'];
   const boxes2 = sels.map((s) => { const b = r(s); return b && b.w > 0 ? { s, ...b } : null; }).filter(Boolean);
   const hits = [];
   for (let i = 0; i < boxes2.length; i++) for (let j = i + 1; j < boxes2.length; j++) if (overlap(boxes2[i], boxes2[j])) hits.push(boxes2[i].s + ' x ' + boxes2[j].s);
   return {
     touch: document.body.classList.contains('has-touch'),
     speedo: r('.speedo-panel'), minimap: r('.minimap-panel'), meters,
-    brake: r('#touch-brake'), boost: r('#touch-boost'),
-    meterOverlapsBrake: overlap(meters, r('#touch-brake')),
+    noBrakeBtn: !document.getElementById('touch-brake'),
+    boost: r('#touch-boost'),
+    boostOnRight: (() => { const b = r('#touch-boost'); return b && b.x > innerWidth * 0.5; })(),
     meterOverlapsBoost: overlap(meters, r('#touch-boost')),
     hudOverlaps: hits,
     speedoOffscreen: (() => { const b = r('.speedo-panel'); return !b || b.x < 0 || b.x + b.w > innerWidth; })(),
@@ -307,6 +345,21 @@ console.log('touch buttons:', JSON.stringify(await evaluate(`(async () => {
   return { held, released: window.__DEV_HUNTER__.input.buttonBoost };
 })()`)));
 
+// Two-thumb play: left-thumb drag (steer + throttle) while right thumb holds BOOST.
+console.log('two-thumb drag+boost:', JSON.stringify(await evaluate(`(() => {
+  const g = window.__DEV_HUNTER__;
+  const canvas = document.getElementById('game-canvas');
+  const boostBtn = document.getElementById('touch-boost');
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 11, clientX: 140, clientY: 500, pointerType: 'touch', bubbles: true }));
+  canvas.dispatchEvent(new PointerEvent('pointermove', { pointerId: 11, clientX: 190, clientY: 360, pointerType: 'touch', bubbles: true }));
+  boostBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 12, pointerType: 'touch', bubbles: true }));
+  const out = { steer: g.input.steer, speedAxis: g.input.speedAxis, buttonBoost: g.input.buttonBoost };
+  boostBtn.dispatchEvent(new PointerEvent('pointerup', { pointerId: 12, pointerType: 'touch', bubbles: true }));
+  canvas.dispatchEvent(new PointerEvent('pointerup', { pointerId: 11, clientX: 190, clientY: 360, pointerType: 'touch', bubbles: true }));
+  out.released = !g.input.buttonBoost && g.input.pointerSpeed === 0;
+  return out;
+})()`)));
+
 console.log('mobile results:', JSON.stringify(await (async () => {
   await evaluate(`window.__DEV_HUNTER__.run.timeLeft = 0.02`);
   await waitFor('window.__DEV_HUNTER__?.state === "over"', 20000);
@@ -320,9 +373,19 @@ console.log('mobile results:', JSON.stringify(await (async () => {
 // --- landscape phone (short height): start pages + pause/results fit -----
 await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
 await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-await evaluate(`window.__navMark = 1`).catch(() => {});
-await send('Page.navigate', { url: GAME_URL });
-await waitFor(`!window.__navMark && window.__DEV_HUNTER__?.state === "menu"`, 90000);
+// Re-navigating right after the mobile run can occasionally stall module
+// boot in headless SwiftShader; retry the navigation a few times.
+let landscapeReady = false;
+for (let attempt = 0; attempt < 3 && !landscapeReady; attempt += 1) {
+  await evaluate(`window.__navMark = 1`).catch(() => {});
+  await send('Page.navigate', { url: GAME_URL });
+  landscapeReady = await waitFor(`!window.__navMark && window.__DEV_HUNTER__?.state === "menu"`, 45000);
+  if (!landscapeReady) console.log(`landscape nav attempt ${attempt + 1}: not ready`);
+}
+console.log('landscape ready:', landscapeReady, JSON.stringify(await evaluate(`({
+  dh: !!window.__DEV_HUNTER__, state: window.__DEV_HUNTER__?.state,
+  err: document.querySelector('.error-panel')?.innerText?.slice(0, 300),
+})`).catch(() => ({}))));
 await sleep(1200);
 for (const page of ['home', 'garage', 'help', 'credits']) {
   await evaluate(`document.querySelector('.start-tab[data-page="${page}"]').click()`);
@@ -335,18 +398,19 @@ for (const page of ['home', 'garage', 'help', 'credits']) {
 }
 await evaluate(`document.querySelector('.start-tab[data-page="home"]').click()`);
 await evaluate(`document.getElementById('btn-start').click()`);
-await waitFor('window.__DEV_HUNTER__?.state === "playing"', 90000);
+const landscapePlaying = await waitFor('window.__DEV_HUNTER__?.state === "playing"', 90000);
+console.log('landscape playing:', landscapePlaying);
 await sleep(800);
 console.log('landscape hud:', JSON.stringify(await evaluate(`(() => {
   const r = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; };
   const overlap = (a, b) => a && b && a.w > 0 && b.w > 0 && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  const sels = ['.hud-top', '.speedo-panel', '.minimap-panel', '.hud-bottom', '#touch-brake', '#touch-boost'];
+  const sels = ['.hud-top', '.speedo-panel', '.minimap-panel', '.hud-bottom', '#touch-boost'];
   const boxes = sels.map((s) => { const b = r(s); return b && b.w > 0 ? { s, ...b } : null; }).filter(Boolean);
   const hits = [];
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (overlap(boxes[i], boxes[j])) hits.push(boxes[i].s + ' x ' + boxes[j].s);
   return { hits, speedo: r('.speedo-panel'), minimap: r('.minimap-panel'), meters: r('.hud-bottom') };
 })()`)));
-await evaluate(`window.__DEV_HUNTER__.run.timeLeft = 0.02`);
+await evaluate(`if (window.__DEV_HUNTER__?.run) window.__DEV_HUNTER__.run.timeLeft = 0.02`);
 await waitFor('window.__DEV_HUNTER__?.state === "over"', 20000);
 await sleep(350);
 console.log('landscape results panel:', JSON.stringify(await evaluate(`(() => {

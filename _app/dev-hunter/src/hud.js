@@ -73,7 +73,6 @@ export class Hud {
       startPages: Array.from(document.querySelectorAll('[data-page-panel]')),
       fps: $('hud-fps'),
       touchBoost: $('touch-boost'),
-      touchBrake: $('touch-brake'),
     };
 
     this.selectedCar = getSelectedCar ? getSelectedCar() : CAR_CATALOG[0].key;
@@ -152,7 +151,6 @@ export class Hud {
       el.addEventListener('pointerleave', up);
     };
     bindHold(this.el.touchBoost, 'boost');
-    bindHold(this.el.touchBrake, 'brake');
   }
 
   setHoldHandler(fn) {

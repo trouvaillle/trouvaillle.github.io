@@ -105,8 +105,9 @@ date: 2025-06-24 03:51:00 +0900
       <span class="countdown-text">3</span>
     </div>
 
+    <!-- Right-thumb button only. Speed/brake is the left thumb's vertical
+         drag on the canvas (push up = throttle, pull down = brake). -->
     <div class="touch-controls" aria-hidden="true">
-      <button id="touch-brake" class="touch-btn touch-brake" type="button">BRAKE</button>
       <button id="touch-boost" class="touch-btn touch-boost" type="button">BOOST</button>
     </div>
 
@@ -158,7 +159,7 @@ date: 2025-06-24 03:51:00 +0900
               </button>
               <button class="btn btn-ghost" type="button" data-goto-page="garage">CHANGE CAR</button>
             </div>
-            <p class="start-hint">Drag on screen to steer // gamepad supported // M mutes audio</p>
+            <p class="start-hint">Drag to steer · push up/down for speed // gamepad supported // M mutes audio</p>
           </div>
         </section>
 
@@ -189,7 +190,8 @@ date: 2025-06-24 03:51:00 +0900
             <p class="help-tips">
               체크포인트를 통과하면 +12초, 시안 칩을 주우면 부스트가 충전되고, 녹색 셀은 헐을 수리합니다.
               빠르게, 아슬아슬하게 스쳐 지나갈수록 콤보 배율이 최대 x8까지 오릅니다.
-              Touch: 화면을 드래그해 조향하고 BOOST / BRAKE 버튼을 누르세요.
+              Touch: 왼손으로 화면을 드래그해 조향하고 위로 밀면 가속, 아래로 당기면 브레이크입니다.
+              오른손으로는 BOOST 버튼을 누르세요.
             </p>
           </div>
         </section>

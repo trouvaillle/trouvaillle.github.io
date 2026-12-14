@@ -73,6 +73,7 @@ export class Game {
       invuln: 0,
       startZ: 0,
       braking: false,
+      speedAxis: 0,
       boostSound: false,
       nextPickupZ: 150,
       hitCooldown: 0,
@@ -706,7 +707,7 @@ export class Game {
 
     this.audio.update({
       speed: r.speed / CONFIG.player.maxSpeed,
-      throttle: 0.7,
+      throttle: clamp01(0.55 + (r.speedAxis || 0) * 0.45),
       boost: r.boostActive ? 1 : 0,
       offroad: this.offroad,
     });
@@ -751,7 +752,9 @@ export class Game {
     const fullyOff = Math.abs(r.x) > ROAD_HALF + 0.15;
     this.offroad = damp(this.offroad, fullyOff ? 1 : 0, 6, dt);
 
-    r.boostActive = input.boost && r.boost > 0.6;
+    // Read the speed axis before boost so braking (drag down) wins over boost.
+    const axis = input.speedAxis;
+    r.boostActive = input.boost && r.boost > 0.6 && axis >= -0.08;
     if (r.boostActive) {
       r.boost = Math.max(0, r.boost - CONFIG.gameplay.boostDrain * dt);
       if (!r.boostSound) {
@@ -764,14 +767,27 @@ export class Game {
 
     if (r.invuln > 0) r.boostActive = r.boostActive && input.boost;
 
-    r.braking = input.brake;
-    let target = r.boostActive ? p.boostSpeed : p.cruiseSpeed;
-    if (r.braking) target = 9;
+    // Analog speed axis: +1 full throttle (drag up / W), -1 full brake
+    // (drag down / S), 0 neutral cruise. Target speed interpolates between
+    // brake crawl, cruise and full-throttle top speed. The BOOST button
+    // (right thumb) raises the target to boost speed while its meter drains,
+    // unless the left thumb is braking.
+    r.speedAxis = axis;
+    r.braking = axis < -0.08;
+    let target;
+    if (r.boostActive) target = p.boostSpeed;
+    else if (axis > 0) target = lerp(p.cruiseSpeed, p.maxSpeed, axis);
+    else if (axis < 0) target = lerp(p.cruiseSpeed, 9, -axis);
+    else target = p.cruiseSpeed;
     if (fullyOff) target = Math.min(target, 24);
     else if (outside) target = Math.min(target, 40);
 
-    const accel = r.boostActive ? p.boostAccel : p.accel;
-    const decel = r.braking ? p.brake : outside ? 18 : p.coast;
+    const accel = r.boostActive
+      ? p.boostAccel
+      : axis > 0
+        ? lerp(p.accel, p.boostAccel, axis * 0.6)
+        : p.accel;
+    const decel = axis < 0 ? lerp(p.coast, p.brake, -axis) : outside ? 18 : p.coast;
     if (target > r.speed) r.speed = Math.min(target, r.speed + accel * dt);
     else r.speed = Math.max(target, r.speed - decel * dt);
 

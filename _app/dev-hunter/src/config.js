@@ -16,7 +16,8 @@ export const CONFIG = {
   player: {
     startSpeed: 16,
     cruiseSpeed: 50,
-    maxSpeed: 52,
+    // Full-throttle top speed (drag up / W / stick up). Boost button goes beyond it.
+    maxSpeed: 57,
     boostSpeed: 79,
     accel: 13,
     boostAccel: 21,

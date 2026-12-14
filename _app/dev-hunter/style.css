@@ -854,7 +854,9 @@ body.in-menu .hud-frame {
   bottom: calc(10px + var(--safe-bottom));
   z-index: 16;
   display: none;
-  justify-content: space-between;
+  /* BOOST only, anchored right for the right thumb; the left side stays
+     clear for the steering/speed drag. */
+  justify-content: flex-end;
   align-items: center;
   padding: 0 clamp(14px, 4vw, 36px);
   pointer-events: none;

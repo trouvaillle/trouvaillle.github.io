@@ -11,14 +11,15 @@ export class Input {
     this.canvas = canvas;
     this.keys = new Set();
     this.pointerSteer = 0;
+    this.pointerSpeed = 0;
     this.pointerActive = false;
     this.pointerAnchor = 0;
+    this.pointerAnchorY = 0;
     this.pointerId = null;
     this.buttonBoost = false;
-    this.buttonBrake = false;
     this.gamepadSteer = 0;
+    this.gamepadSpeed = 0;
     this.gamepadBoost = false;
-    this.gamepadBrake = false;
     this.actions = new Map();
     this.boostHeld = false;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,10 +69,15 @@ export class Input {
   bindPointer(canvas) {
     const down = (event) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
+      // The first canvas pointer owns steering/speed (left thumb). Ignore any
+      // second canvas touch so it cannot steal the drag mid-run.
+      if (this.pointerActive) return;
       this.pointerActive = true;
       this.pointerId = event.pointerId;
       this.pointerAnchor = event.clientX;
+      this.pointerAnchorY = event.clientY;
       this.pointerSteer = 0;
+      this.pointerSpeed = 0;
       try {
         canvas.setPointerCapture(event.pointerId);
       } catch (error) {
@@ -89,11 +95,22 @@ export class Input {
       if (Math.abs(event.clientX - this.pointerAnchor) > span) {
         this.pointerAnchor = event.clientX - Math.sign(event.clientX - this.pointerAnchor) * span;
       }
+      // Vertical drag = speed control (one thumb steers + sets speed):
+      // pushing up (-clientY) throttles toward +1, pulling down brakes to -1.
+      // Neutral (small offset) keeps the automatic cruise speed.
+      const spanY = Math.max(90, Math.min(170, window.innerHeight * 0.16));
+      const dy = event.clientY - this.pointerAnchorY;
+      const rawSpeed = Math.max(-1, Math.min(1, -dy / spanY));
+      this.pointerSpeed = Math.abs(rawSpeed) < 0.08 ? 0 : rawSpeed;
+      if (Math.abs(dy) > spanY) {
+        this.pointerAnchorY = event.clientY - Math.sign(dy) * spanY;
+      }
     };
     const up = (event) => {
       if (event.pointerId !== this.pointerId) return;
       this.pointerActive = false;
       this.pointerSteer = 0;
+      this.pointerSpeed = 0;
       this.pointerId = null;
     };
     canvas.addEventListener('pointerdown', down);
@@ -111,22 +128,25 @@ export class Input {
   }
 
   setButton(name, value) {
+    // Only BOOST is an on-screen button now (right thumb). Speed/brake is
+    // the left thumb's vertical drag (see speedAxis); there is no brake button.
     if (name === 'boost') this.buttonBoost = value;
-    if (name === 'brake') this.buttonBrake = value;
   }
 
   pollGamepad() {
     this.gamepadSteer = 0;
+    this.gamepadSpeed = 0;
     this.gamepadBoost = false;
-    this.gamepadBrake = false;
     if (!navigator.getGamepads) return;
     const pads = navigator.getGamepads();
     for (const pad of pads) {
       if (!pad || !pad.connected) continue;
       const axis = pad.axes[0] || 0;
       this.gamepadSteer = Math.abs(axis) > 0.16 ? axis : 0;
+      // Left stick Y: up (negative) = throttle, down (positive) = brake.
+      const axisY = pad.axes[1] || 0;
+      this.gamepadSpeed = Math.abs(axisY) > 0.18 ? -axisY : 0;
       this.gamepadBoost = !!(pad.buttons[0] && pad.buttons[0].pressed);
-      this.gamepadBrake = !!(pad.buttons[1] && pad.buttons[1].pressed);
       if (this.gamepadBoost && !this.prevGamepadBoost) this.emit('boostPressed');
       if (pad.buttons[9] && pad.buttons[9].pressed && !this.prevGamepadStart) this.emit('pause');
       this.prevGamepadBoost = this.gamepadBoost;
@@ -142,17 +162,27 @@ export class Input {
     return Math.max(-1, Math.min(1, value));
   }
 
+  /**
+   * Analog speed axis in [-1, 1]:
+   *   +1 = full throttle (drag up, W / ArrowUp, stick up)
+   *   -1 = full brake    (drag down, S / ArrowDown, stick down)
+   *    0 = neutral — the car keeps its automatic cruise speed.
+   * Sources are summed and clamped; for touch play the left thumb drives
+   * this (vertical drag) while the right thumb works the BOOST button.
+   */
+  get speedAxis() {
+    let value = this.pointerSpeed + this.gamepadSpeed;
+    if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) value += 1;
+    if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) value -= 1;
+    return Math.max(-1, Math.min(1, value));
+  }
+
   get brake() {
-    return (
-      this.buttonBrake ||
-      this.gamepadBrake ||
-      this.keys.has('ArrowDown') ||
-      this.keys.has('KeyS')
-    );
+    return this.speedAxis < -0.08;
   }
 
   get throttle() {
-    return this.keys.has('ArrowUp') || this.keys.has('KeyW');
+    return this.speedAxis > 0.08;
   }
 
   get boost() {
@@ -171,11 +201,11 @@ export class Input {
     this.keys.clear();
     this.pointerActive = false;
     this.pointerSteer = 0;
+    this.pointerSpeed = 0;
     this.buttonBoost = false;
-    this.buttonBrake = false;
     this.gamepadSteer = 0;
+    this.gamepadSpeed = 0;
     this.gamepadBoost = false;
-    this.gamepadBrake = false;
     this.boostHeld = false;
   }
 
