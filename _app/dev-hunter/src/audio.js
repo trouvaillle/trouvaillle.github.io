@@ -125,7 +125,7 @@ export class GameAudio {
   suspend() {
     if (!this.ctx) return;
     this.engine?.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
-    this.wind?.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+    this.wind?.gain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
   }
 
   /** Called every frame while driving. */

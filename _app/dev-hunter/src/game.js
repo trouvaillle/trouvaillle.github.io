@@ -731,7 +731,10 @@ export class Game {
     const steer = input.steer;
     const speedRatio = clamp01(r.speed / p.maxSpeed);
     const authority = lerp(1.05, 0.52, speedRatio);
-    const targetLateral = steer * p.maxLateral * authority * grips;
+    // Input steer is screen-relative (+1 = screen right). The chase camera
+    // looks along +Z, so screen-right is world -X; invert here so ArrowRight
+    // / D, gamepad-right and drag-right all move the car right on screen.
+    const targetLateral = -steer * p.maxLateral * authority * grips;
     r.lateral = damp(r.lateral, targetLateral, 9, dt);
     r.x += r.lateral * dt;
 

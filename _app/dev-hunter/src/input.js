@@ -82,6 +82,9 @@ export class Input {
     const move = (event) => {
       if (!this.pointerActive || event.pointerId !== this.pointerId) return;
       const span = Math.max(120, window.innerWidth * 0.16);
+      // Screen-relative: dragging right (+clientX) must steer right (+1).
+      // game.js maps steer +1 to world -X because the chase camera faces
+      // +Z, which makes world -X appear on the right side of the screen.
       this.pointerSteer = Math.max(-1, Math.min(1, (event.clientX - this.pointerAnchor) / span));
       if (Math.abs(event.clientX - this.pointerAnchor) > span) {
         this.pointerAnchor = event.clientX - Math.sign(event.clientX - this.pointerAnchor) * span;
@@ -149,7 +152,7 @@ export class Input {
   }
 
   get throttle() {
-    return !this.keys.has('ArrowUp') && !this.keys.has('KeyW');
+    return this.keys.has('ArrowUp') || this.keys.has('KeyW');
   }
 
   get boost() {

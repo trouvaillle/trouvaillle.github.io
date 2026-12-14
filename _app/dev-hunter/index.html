@@ -56,13 +56,12 @@ date: 2025-06-24 03:51:00 +0900
             <strong id="hud-score">0</strong>
           </div>
           <div class="hud-best-line"><span>BEST</span> <b id="hud-best">0</b></div>
+          <div class="hud-meta">
+            <span class="hud-distance"><b id="hud-distance">0m</b></span>
+            <span class="hud-fps" id="hud-fps"></span>
+          </div>
         </section>
       </header>
-
-      <div class="hud-meta">
-        <span class="hud-distance"><b id="hud-distance">0m</b></span>
-        <span class="hud-fps" id="hud-fps"></span>
-      </div>
 
       <aside class="speedo-panel">
         <canvas id="speedo-canvas" width="280" height="280" aria-hidden="true"></canvas>
@@ -97,9 +96,9 @@ date: 2025-06-24 03:51:00 +0900
         <strong id="hud-combo-val">x2</strong>
         <div class="combo-track"><i id="hud-combo-bar"></i></div>
       </div>
-    </div>
 
-    <div id="notifications" class="notifications" aria-live="polite"></div>
+      <div id="notifications" class="notifications" aria-live="polite"></div>
+    </div>
     <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
 
     <div id="countdown" class="countdown" aria-hidden="true">
@@ -131,58 +130,80 @@ date: 2025-06-24 03:51:00 +0900
     <!-- Start / garage                                                     -->
     <!-- ================================================================== -->
     <div id="screen-start" class="screen screen-start" role="dialog" aria-label="Dev Hunter 3D main menu" aria-hidden="true">
-      <div class="screen-inner start-layout">
-        <section class="start-hero">
-          <p class="start-eyebrow">SEOUL // 2099 // NIGHT SHIFT</p>
-          <h1 class="start-title"><span>DEV</span><span class="outline">HUNTER</span><sup>3D</sup></h1>
-          <p class="start-lede">
-            끝없는 네온 도시를 달려 데이터를 훔치세요. 체크포인트가 시간을 벌어주고,
-            아슬아슬한 추월이 콤보를 만듭니다.
-          </p>
+      <div class="screen-inner start-shell">
+        <nav class="start-tabs" role="tablist" aria-label="Main menu">
+          <button class="start-tab is-active" type="button" role="tab" data-page="home" aria-selected="true">DRIVE</button>
+          <button class="start-tab" type="button" role="tab" data-page="garage" aria-selected="false">GARAGE</button>
+          <button id="btn-help" class="start-tab" type="button" role="tab" data-page="help" aria-selected="false">HOW TO</button>
+          <button id="btn-credits" class="start-tab" type="button" role="tab" data-page="credits" aria-selected="false">CREDITS</button>
+          <button id="btn-mute" class="icon-btn start-mute" type="button" aria-label="Sound on">🔊</button>
+        </nav>
 
-          <div class="start-stats">
-            <div><span>BEST SCORE</span><strong id="start-best">0</strong></div>
-            <div><span>SELECTED</span><strong id="start-car-name">에어로 세단</strong></div>
+        <section class="start-page is-active" data-page-panel="home">
+          <div class="start-hero">
+            <p class="start-eyebrow">SEOUL // 2099 // NIGHT SHIFT</p>
+            <h1 class="start-title"><span>DEV</span><span class="outline">HUNTER<sup>3D</sup></span></h1>
+            <p class="start-lede">
+              끝없는 네온 도시를 달려 데이터를 훔치세요. 체크포인트가 시간을 벌어주고,
+              아슬아슬한 추월이 콤보를 만듭니다.
+            </p>
+            <div class="start-stats">
+              <div><span>BEST SCORE</span><strong id="start-best">0</strong></div>
+              <div><span>SELECTED</span><strong id="start-car-name">에어로 세단</strong></div>
+            </div>
+            <div class="start-actions">
+              <button id="btn-start" class="btn btn-primary" type="button">
+                <span>START RUN</span>
+                <em>시작하기</em>
+              </button>
+              <button class="btn btn-ghost" type="button" data-goto-page="garage">CHANGE CAR</button>
+            </div>
+            <p class="start-hint">Drag on screen to steer // gamepad supported // M mutes audio</p>
           </div>
-
-          <ul class="start-controls">
-            <li><kbd>←</kbd><kbd>→</kbd><span>STEER</span></li>
-            <li><kbd>SPACE</kbd><span>BOOST</span></li>
-            <li><kbd>↓</kbd><span>BRAKE</span></li>
-            <li><kbd>P</kbd><span>PAUSE</span></li>
-          </ul>
-
-          <div class="start-actions">
-            <button id="btn-start" class="btn btn-primary" type="button">
-              <span>START RUN</span>
-              <em>시작하기</em>
-            </button>
-            <button id="btn-help" class="btn btn-ghost" type="button">HOW TO PLAY</button>
-            <button id="btn-credits" class="btn btn-ghost" type="button">CREDITS</button>
-          </div>
-          <p class="start-hint">Drag on screen to steer // gamepad supported // M mutes audio</p>
         </section>
 
-        <section class="garage">
-          <header class="garage-head">
-            <div>
-              <span class="hud-kicker">GARAGE</span>
-              <h2>CHOOSE YOUR MACHINE</h2>
-            </div>
-            <button id="btn-mute" class="icon-btn" type="button" aria-label="Sound on">🔊</button>
-          </header>
-          <div id="garage-list" class="garage-list"></div>
-          <p class="garage-note">SPD · ACC · GRP — 차량 특성은 주행 감각에 반영됩니다.</p>
+        <section class="start-page" data-page-panel="garage" aria-hidden="true">
+          <div class="garage start-garage">
+            <header class="garage-head">
+              <div>
+                <span class="hud-kicker">GARAGE</span>
+                <h2>CHOOSE YOUR MACHINE</h2>
+              </div>
+            </header>
+            <div id="garage-list" class="garage-list"></div>
+            <p class="garage-note">SPD · ACC · GRP — 차량 특성은 주행 감각에 반영됩니다.</p>
+          </div>
+        </section>
+
+        <section class="start-page" data-page-panel="help" aria-hidden="true">
+          <div class="help-page">
+            <h2>HOW TO PLAY</h2>
+            <ul class="help-keys">
+              <li><span class="help-key"><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd></span><span>steer</span></li>
+              <li><span class="help-key"><kbd>↑</kbd> / <kbd>W</kbd></span><span>accelerate (auto)</span></li>
+              <li><span class="help-key"><kbd>SPACE</kbd> / <kbd>SHIFT</kbd></span><span>burn boost</span></li>
+              <li><span class="help-key"><kbd>↓</kbd> / <kbd>S</kbd></span><span>brake</span></li>
+              <li><span class="help-key"><kbd>P</kbd> / <kbd>ESC</kbd></span><span>pause</span></li>
+              <li><span class="help-key"><kbd>R</kbd></span><span>restart</span></li>
+            </ul>
+            <p class="help-tips">
+              체크포인트를 통과하면 +12초, 시안 칩을 주우면 부스트가 충전되고, 녹색 셀은 헐을 수리합니다.
+              빠르게, 아슬아슬하게 스쳐 지나갈수록 콤보 배율이 최대 x8까지 오릅니다.
+              Touch: 화면을 드래그해 조향하고 BOOST / BRAKE 버튼을 누르세요.
+            </p>
+          </div>
+        </section>
+
+        <section class="start-page" data-page-panel="credits" aria-hidden="true">
+          <div class="credits-page">
+            <h2>ASSET CREDITS</h2>
+            <p>3D models — Kenney Car, City, Nature &amp; Racing kits (CC0).</p>
+            <p>Textures — Poly Haven asphalt, grass, concrete &amp; Goegap road HDRI (CC0).</p>
+            <p>Engine — three.js (MIT). Audio — procedural WebAudio, no samples.</p>
+            <p>Game design &amp; code — Dev Hunter 3D.</p>
+          </div>
         </section>
       </div>
-
-      <aside id="credits-panel" class="credits-panel">
-        <h2>ASSET CREDITS</h2>
-        <p>3D models — Kenney Car, City, Nature &amp; Racing kits (CC0).</p>
-        <p>Textures — Poly Haven asphalt, grass, concrete &amp; Goegap road HDRI (CC0).</p>
-        <p>Engine — three.js (MIT). Audio — procedural WebAudio, no samples.</p>
-        <p>Game design &amp; code — Dev Hunter 3D.</p>
-      </aside>
     </div>
 
     <!-- ================================================================== -->
@@ -233,18 +254,6 @@ date: 2025-06-24 03:51:00 +0900
       </div>
     </div>
 
-    <aside class="help-panel" aria-hidden="true">
-      <h2>HOW TO PLAY</h2>
-      <ul>
-        <li><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd> — steer</li>
-        <li><kbd>SPACE</kbd> / <kbd>SHIFT</kbd> — burn boost</li>
-        <li><kbd>↓</kbd> / <kbd>S</kbd> — brake</li>
-        <li><kbd>P</kbd> / <kbd>ESC</kbd> — pause, <kbd>R</kbd> — restart</li>
-        <li>Hit checkpoints for +12s, grab cyan chips for boost, green cells repair the hull.</li>
-        <li>Close passes at speed build the combo multiplier up to x8.</li>
-      </ul>
-      <p>Touch: drag the canvas to steer, BOOST / BRAKE buttons appear on mobile.</p>
-    </aside>
   </div>
 
   <noscript>

@@ -69,9 +69,8 @@ export class Hud {
       overNewBest: $('over-newbest'),
       startBest: $('start-best'),
       startCarName: $('start-car-name'),
-      helpBtn: $('btn-help'),
-      creditsBtn: $('btn-credits'),
-      credits: $('credits-panel'),
+      startTabs: Array.from(document.querySelectorAll('.start-tab')),
+      startPages: Array.from(document.querySelectorAll('[data-page-panel]')),
       fps: $('hud-fps'),
       touchBoost: $('touch-boost'),
       touchBrake: $('touch-brake'),
@@ -96,24 +95,44 @@ export class Hud {
 
   setupCanvas(canvas, width, height) {
     if (!canvas) return;
+    // Backing store only: CSS sizes the canvas to its panel (100%), which
+    // keeps the speedo/minimap responsive without transform-scaling hacks.
+    // Drawing code uses a fixed logical size (width/height) via setTransform.
     canvas.width = Math.round(width * this.dpr);
     canvas.height = Math.round(height * this.dpr);
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
   }
 
   bindUi() {
-    const { startBtn, resumeBtn, restartBtns, quitBtns, muteBtn, helpBtn, creditsBtn, credits } = this.el;
+    const { startBtn, resumeBtn, restartBtns, quitBtns, muteBtn } = this.el;
     startBtn?.addEventListener('click', () => this.onStart?.(this.selectedCar));
     resumeBtn?.addEventListener('click', () => this.onResume?.());
     for (const btn of restartBtns || []) btn.addEventListener('click', () => this.onRestart?.());
     for (const btn of quitBtns || []) btn.addEventListener('click', () => this.onQuit?.());
     muteBtn?.addEventListener('click', () => this.toggleMute());
-    helpBtn?.addEventListener('click', () => {
-      document.body.classList.toggle('show-help');
-      this.onMute?.('ui');
+    // Start-screen depth pages: DRIVE / GARAGE / HOW TO / CREDITS tabs.
+    // Only one page is visible at a time, so the first screen always fits
+    // 100% x 100% with no scrolling instead of stacking every panel.
+    for (const tab of this.el.startTabs) {
+      tab.addEventListener('click', () => {
+        this.showStartPage(tab.dataset.page);
+        this.onMute?.('ui');
+      });
+    }
+    for (const goto of document.querySelectorAll('[data-goto-page]')) {
+      goto.addEventListener('click', () => this.showStartPage(goto.dataset.gotoPage));
+    }
+    // H toggles the help page on the start screen; Esc returns home.
+    window.addEventListener('keydown', (event) => {
+      if (!this.el.screenStart?.classList.contains('visible')) return;
+      if (event.code === 'KeyH') {
+        const onHelp = this.el.startPages.some(
+          (p) => p.dataset.pagePanel === 'help' && p.classList.contains('is-active')
+        );
+        this.showStartPage(onHelp ? 'home' : 'help');
+      } else if (event.code === 'Escape') {
+        this.showStartPage('home');
+      }
     });
-    creditsBtn?.addEventListener('click', () => credits?.classList.toggle('open'));
 
     const bindHold = (el, name) => {
       if (!el) return;
@@ -201,6 +220,21 @@ export class Hud {
     this.el.loader?.classList.add('done');
   }
 
+  showStartPage(name) {
+    let active = name || 'home';
+    for (const page of this.el.startPages) {
+      const on = page.dataset.pagePanel === active;
+      page.classList.toggle('is-active', on);
+      page.setAttribute('aria-hidden', on ? 'false' : 'true');
+      if (on) active = page.dataset.pagePanel;
+    }
+    for (const tab of this.el.startTabs) {
+      const on = tab.dataset.page === active;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+  }
+
   showScreen(name) {
     const screens = {
       start: this.el.screenStart,
@@ -215,6 +249,7 @@ export class Hud {
     document.body.classList.toggle('in-menu', name === 'start');
     document.body.classList.toggle('paused', name === 'pause' || name === 'over');
     if (name === 'start') {
+      this.showStartPage('home');
       setTimeout(() => {
         this.el.startBtn?.focus({ preventScroll: true });
       }, 120);
@@ -475,11 +510,13 @@ export class Hud {
       }
     }
 
+    // World +X appears on the LEFT of the 3D view (camera faces +Z), so the
+    // radar mirrors x to match what the player sees on screen.
     // pickups
     for (const p of s.pickups || []) {
       const y = zToY(p.z);
       if (y < top || y > bottom) continue;
-      const x = padX + roadW * (0.5 + p.x / (ROAD_HALF * 2));
+      const x = padX + roadW * (0.5 - p.x / (ROAD_HALF * 2));
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.PI / 4);
@@ -494,7 +531,7 @@ export class Hud {
     for (const car of s.traffic || []) {
       const y = zToY(car.z);
       if (y < top || y > bottom) continue;
-      const x = padX + roadW * (0.5 + car.x / (ROAD_HALF * 2));
+      const x = padX + roadW * (0.5 - car.x / (ROAD_HALF * 2));
       ctx.beginPath();
       ctx.arc(x, y, 2.6, 0, Math.PI * 2);
       ctx.fillStyle = car.color || '#ff8a5c';
@@ -503,7 +540,7 @@ export class Hud {
 
     // player
     const py = zToY(playerZ);
-    const px = padX + roadW * (0.5 + s.playerX / (ROAD_HALF * 2));
+    const px = padX + roadW * (0.5 - s.playerX / (ROAD_HALF * 2));
     ctx.beginPath();
     ctx.moveTo(px, py - 6);
     ctx.lineTo(px - 4.4, py + 5);

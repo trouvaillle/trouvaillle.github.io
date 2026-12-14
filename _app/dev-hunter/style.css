@@ -27,6 +27,15 @@ visible: false
   --font-ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
   --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", monospace;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* HUD zone sizing: single source of truth, driven by the smaller
+     viewport axis so panels shrink instead of overlapping. */
+  --speedo-size: clamp(180px, 36vmin, 280px);
+  --minimap-w: clamp(140px, 24vmin, 190px);
+  --touch-zone: 0px;
+}
+
+body.has-touch {
+  --touch-zone: calc(98px + var(--safe-bottom));
 }
 
 * {
@@ -173,6 +182,21 @@ kbd {
   transition: opacity 0.35s ease;
   color: var(--ink);
   font-family: var(--font-ui);
+  /* One grid, three rows: top bar / combo+notices / bottom cluster.
+     Every HUD element owns a cell, so nothing can overlap anything else.
+     Bottom padding reserves the touch-button strip (body.has-touch). */
+  display: grid;
+  grid-template-columns: var(--speedo-size) minmax(0, 1fr) var(--minimap-w);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top top top"
+    "combo combo notices"
+    "speedo meters minimap";
+  column-gap: clamp(10px, 2vw, 26px);
+  row-gap: 6px;
+  padding: clamp(10px, 2vmin, 22px) clamp(12px, 2.4vw, 30px)
+    calc(clamp(10px, 2vmin, 22px) + var(--touch-zone));
+  overflow: hidden;
 }
 
 body:not(.in-menu) #hud {
@@ -194,15 +218,13 @@ body.in-menu .hud-frame {
 /* Top bar ---------------------------------------------------------------- */
 
 .hud-top {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  grid-area: top;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: start;
-  gap: 16px;
-  padding: 22px clamp(16px, 3vw, 40px);
+  gap: 12px;
+  min-width: 0;
+  padding: 2px 2px 10px;
   background: linear-gradient(
     180deg,
     rgba(2, 5, 10, 0.72) 0%,
@@ -251,9 +273,9 @@ body.in-menu .hud-frame {
 
 .hud-timer {
   position: relative;
-  width: 112px;
-  height: 112px;
-  margin-top: -6px;
+  width: clamp(76px, 15vmin, 112px);
+  height: clamp(76px, 15vmin, 112px);
+  margin-top: -4px;
 }
 
 .timer-ring {
@@ -346,14 +368,14 @@ body.in-menu .hud-frame {
   font-weight: 700;
 }
 
+/* Distance/FPS live inside the score block (top-right cell) instead of
+   floating over the notices column. */
 .hud-meta {
-  position: absolute;
-  top: 148px;
-  right: clamp(16px, 3vw, 40px);
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 5px;
   text-align: right;
 }
 
@@ -377,11 +399,11 @@ body.in-menu .hud-frame {
 /* Speedometer ------------------------------------------------------------ */
 
 .speedo-panel {
-  position: absolute;
-  left: clamp(10px, 2.2vw, 26px);
-  bottom: calc(18px + var(--safe-bottom));
-  width: 280px;
-  height: 280px;
+  grid-area: speedo;
+  place-self: end start;
+  position: relative;
+  width: var(--speedo-size);
+  height: var(--speedo-size);
   pointer-events: none;
   filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.45));
 }
@@ -403,8 +425,8 @@ body.in-menu .hud-frame {
 #speedo-canvas {
   position: absolute;
   inset: 0;
-  width: 280px;
-  height: 280px;
+  width: 100%;
+  height: 100%;
   display: block;
 }
 
@@ -421,7 +443,7 @@ body.in-menu .hud-frame {
 }
 
 .speedo-readout span {
-  font: 700 46px/1 var(--font-display);
+  font: 700 clamp(26px, calc(var(--speedo-size) * 0.17), 46px)/1 var(--font-display);
   letter-spacing: -0.01em;
   color: #fff;
   text-shadow: 0 0 24px rgba(94, 231, 255, 0.45);
@@ -437,7 +459,7 @@ body.in-menu .hud-frame {
 .gear-chip {
   position: absolute;
   left: 50%;
-  bottom: 44px;
+  bottom: 15%;
   transform: translateX(-50%);
   display: flex;
   align-items: baseline;
@@ -461,11 +483,11 @@ body.in-menu .hud-frame {
 /* Minimap ---------------------------------------------------------------- */
 
 .minimap-panel {
-  position: absolute;
-  right: clamp(10px, 2.2vw, 26px);
-  bottom: calc(18px + var(--safe-bottom));
-  width: 190px;
-  height: 250px;
+  grid-area: minimap;
+  place-self: end end;
+  position: relative;
+  width: var(--minimap-w);
+  aspect-ratio: 190 / 250;
   padding: 0;
   border: 1px solid var(--line);
   background: linear-gradient(
@@ -479,34 +501,24 @@ body.in-menu .hud-frame {
   filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.4));
 }
 
-.minimap-panel::after {
-  content: "RADAR";
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  font: 600 8px/1 var(--font-mono);
-  letter-spacing: 0.3em;
-  color: var(--muted-dim);
-  pointer-events: none;
-}
+/* The canvas radar draws its own "RADAR" label; no CSS duplicate here. */
 
 #minimap {
   display: block;
-  width: 190px;
-  height: 250px;
+  width: 100%;
+  height: 100%;
 }
 
 /* Bottom meters ---------------------------------------------------------- */
 
 .hud-bottom {
-  position: absolute;
-  left: 50%;
-  bottom: calc(24px + var(--safe-bottom));
-  transform: translateX(-50%);
-  width: min(520px, 44vw);
+  grid-area: meters;
+  place-self: end center;
+  width: min(520px, 100%);
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
   pointer-events: none;
 }
 
@@ -603,10 +615,11 @@ body.in-menu .hud-frame {
 /* Combo ------------------------------------------------------------------ */
 
 .combo {
-  position: absolute;
-  left: 50%;
-  top: 15%;
-  transform: translate(-50%, -8px) scale(0.92);
+  grid-area: combo;
+  justify-self: center;
+  align-self: start;
+  margin-top: 4px;
+  transform: translateY(-8px) scale(0.92);
   display: grid;
   grid-template-columns: auto auto;
   align-items: center;
@@ -622,7 +635,7 @@ body.in-menu .hud-frame {
 
 .combo.visible {
   opacity: 1;
-  transform: translate(-50%, 0) scale(1);
+  transform: translateY(0) scale(1);
 }
 
 .combo-label {
@@ -658,16 +671,17 @@ body.in-menu .hud-frame {
 /* Notifications ---------------------------------------------------------- */
 
 .notifications {
-  position: absolute;
-  top: 17%;
-  right: clamp(14px, 3vw, 40px);
-  z-index: 14;
+  grid-area: notices;
+  justify-self: stretch;
+  align-self: start;
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
   pointer-events: none;
-  width: min(320px, 76vw);
 }
 
 .notice {
@@ -830,15 +844,19 @@ body.in-menu .hud-frame {
 
 /* Touch controls --------------------------------------------------------- */
 
+/* Touch buttons live in their own bottom strip; #hud reserves the same
+   height via --touch-zone padding so they can never cover the speedo,
+   meters or minimap. */
 .touch-controls {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(18px + var(--safe-bottom));
+  bottom: calc(10px + var(--safe-bottom));
   z-index: 16;
   display: none;
   justify-content: space-between;
-  padding: 0 clamp(18px, 5vw, 44px);
+  align-items: center;
+  padding: 0 clamp(14px, 4vw, 36px);
   pointer-events: none;
 }
 
@@ -848,8 +866,8 @@ body.has-touch .touch-controls {
 
 .touch-btn {
   pointer-events: auto;
-  width: 86px;
-  height: 86px;
+  width: clamp(68px, 17vmin, 86px);
+  height: clamp(68px, 17vmin, 86px);
   border-radius: 50%;
   border: 1.5px solid var(--line-strong);
   background: radial-gradient(circle at 50% 35%, rgba(20, 40, 60, 0.78), rgba(6, 11, 18, 0.62));
@@ -870,18 +888,7 @@ body.has-touch .touch-controls {
 }
 
 body.has-touch .hud-bottom {
-  bottom: calc(124px + var(--safe-bottom));
-  width: min(480px, 74vw);
-}
-
-body.has-touch .speedo-panel {
-  transform: scale(0.78);
-  transform-origin: left bottom;
-}
-
-body.has-touch .minimap-panel {
-  transform: scale(0.72);
-  transform-origin: right bottom;
+  width: min(480px, 100%);
 }
 
 /* ==========================================================================
@@ -891,12 +898,16 @@ body.has-touch .minimap-panel {
 .screen {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 40;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(18px, 4vw, 48px);
-  overflow: auto;
+  padding: clamp(12px, 3vmin, 40px);
+  /* No page scrolling: content is sized to the viewport (100% x 100%)
+     and excess detail lives on depth pages (start-screen tabs). */
+  overflow: hidden;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -918,26 +929,89 @@ body.has-touch .minimap-panel {
 .screen-inner {
   width: 100%;
   max-width: 1220px;
+  min-height: 0;
   margin: auto;
 }
 
 /* Start / garage --------------------------------------------------------- */
 
-.start-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(340px, 0.92fr);
-  gap: clamp(24px, 4vw, 64px);
+/* Start screen = tab deck. The tab bar is always visible; exactly one
+   page (DRIVE / GARAGE / HOW TO / CREDITS) fills the remaining space,
+   so the first screen fits 100% x 100% at any viewport size. */
+.start-shell {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2vmin, 20px);
+  height: 100%;
+  min-height: 0;
+  max-width: 980px;
+}
+
+.start-tabs {
+  flex: none;
+  display: flex;
   align-items: center;
-  padding: clamp(10px, 2vh, 30px) 0;
+  gap: 8px;
+  min-width: 0;
+}
+
+.start-tab {
+  min-height: 42px;
+  padding: 9px clamp(12px, 2.4vw, 22px);
+  border: 1px solid var(--line);
+  background: rgba(10, 18, 28, 0.55);
+  color: var(--muted);
+  font: 700 12px/1 var(--font-display);
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.start-tab:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.start-tab.is-active {
+  color: #04121a;
+  border-color: transparent;
+  background: linear-gradient(120deg, var(--accent) 0%, #a9f3ff 100%);
+}
+
+.start-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.start-mute {
+  margin-left: auto;
+}
+
+.start-page {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.start-page.is-active {
+  display: flex;
 }
 
 .start-hero {
   position: relative;
   min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .start-eyebrow {
-  margin: 0 0 18px;
+  margin: 0 0 clamp(8px, 1.6vh, 18px);
   font: 600 11px/1 var(--font-mono);
   letter-spacing: 0.34em;
   color: var(--accent);
@@ -946,7 +1020,7 @@ body.has-touch .minimap-panel {
 
 .start-title {
   margin: 0;
-  font: 700 clamp(52px, 8.4vw, 118px)/0.82 var(--font-display);
+  font: 700 clamp(40px, min(11vw, 19vh), 112px)/0.82 var(--font-display);
   letter-spacing: -0.035em;
   text-transform: uppercase;
   color: #fff;
@@ -975,17 +1049,18 @@ body.has-touch .minimap-panel {
 
 .start-lede {
   max-width: 44ch;
-  margin: 22px 0 0;
-  font: 400 14px/1.7 var(--font-ui);
+  margin: clamp(10px, 2vh, 22px) 0 0;
+  font: 400 clamp(12px, 1.9vh, 14px)/1.65 var(--font-ui);
   color: #b9cad9;
   word-break: keep-all;
 }
 
 .start-stats {
   display: flex;
-  gap: clamp(18px, 3vw, 42px);
-  margin-top: 26px;
-  padding: 14px 0;
+  flex-wrap: wrap;
+  gap: clamp(14px, 3vw, 42px);
+  margin-top: clamp(12px, 2.4vh, 26px);
+  padding: clamp(8px, 1.6vh, 14px) 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -1016,22 +1091,65 @@ body.has-touch .minimap-panel {
   color: var(--accent);
 }
 
-.start-controls {
+/* Help page (depth view replacing the old slide-over drawer) */
+.help-page {
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 20px 0 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(16px, 3vmin, 30px);
+  border: 1px solid var(--line);
+  background: linear-gradient(
+    155deg,
+    rgba(10, 18, 28, 0.9) 0%,
+    rgba(6, 11, 18, 0.72) 100%
+  );
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+}
+
+.help-page h2 {
+  margin: 0 0 clamp(12px, 2.4vh, 20px);
+  font: 700 clamp(18px, 3vh, 24px)/1 var(--font-display);
+  letter-spacing: 0.18em;
+  color: var(--accent);
+}
+
+.help-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 1.8vh, 14px) clamp(16px, 3vw, 36px);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.start-controls li {
+.help-keys li {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font: 600 9px/1 var(--font-mono);
-  letter-spacing: 0.16em;
-  color: var(--muted);
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: clamp(6px, 1.4vh, 10px);
+  border-bottom: 1px solid var(--line);
+  font: 500 12px/1.4 var(--font-ui);
+  color: #b9cad9;
+}
+
+.help-key {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: none;
+}
+
+.help-tips {
+  margin: clamp(12px, 2.4vh, 20px) 0 0;
+  font: 400 clamp(11px, 1.8vh, 13px)/1.65 var(--font-ui);
+  color: #b9cad9;
+  word-break: keep-all;
+  max-width: 64ch;
 }
 
 .start-actions {
@@ -1039,7 +1157,7 @@ body.has-touch .minimap-panel {
   flex-wrap: wrap;
   align-items: stretch;
   gap: 10px;
-  margin-top: 28px;
+  margin-top: clamp(14px, 2.6vh, 28px);
 }
 
 .start-hint {
@@ -1121,7 +1239,11 @@ body.has-touch .minimap-panel {
 .garage {
   position: relative;
   min-width: 0;
-  padding: clamp(18px, 2.4vw, 28px);
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(14px, 2.4vmin, 28px);
   border: 1px solid var(--line);
   background: linear-gradient(
     155deg,
@@ -1143,11 +1265,12 @@ body.has-touch .minimap-panel {
 }
 
 .garage-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: clamp(10px, 2vh, 18px);
 }
 
 .garage-head h2 {
@@ -1181,8 +1304,11 @@ body.has-touch .minimap-panel {
 }
 
 .garage-list {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -1191,6 +1317,7 @@ body.has-touch .minimap-panel {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
   gap: 6px;
   padding: 14px 14px 12px;
   border: 1px solid var(--line);
@@ -1301,6 +1428,7 @@ body.has-touch .minimap-panel {
 .car-stats {
   display: flex;
   gap: 10px;
+  width: 100%;
   margin-top: 2px;
 }
 
@@ -1353,7 +1481,8 @@ body.has-touch .minimap-panel {
 }
 
 .garage-note {
-  margin: 14px 0 0;
+  flex: none;
+  margin: 12px 0 0;
   font: 500 9px/1.5 var(--font-mono);
   letter-spacing: 0.1em;
   color: var(--muted-dim);
@@ -1361,39 +1490,36 @@ body.has-touch .minimap-panel {
 
 /* Credits ---------------------------------------------------------------- */
 
-.credits-panel {
-  position: absolute;
-  right: clamp(14px, 3vw, 46px);
-  bottom: clamp(14px, 3vw, 40px);
-  z-index: 3;
-  width: min(360px, calc(100vw - 28px));
-  padding: 18px 20px;
-  border: 1px solid var(--line-strong);
-  background: rgba(6, 11, 18, 0.94);
-  transform: translateY(14px);
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+/* Credits page (depth view replacing the old corner overlay panel) */
+.credits-page {
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(16px, 3vmin, 30px);
+  border: 1px solid var(--line);
+  background: linear-gradient(
+    155deg,
+    rgba(10, 18, 28, 0.9) 0%,
+    rgba(6, 11, 18, 0.72) 100%
+  );
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
 }
 
-.credits-panel.open {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-}
-
-.credits-panel h2 {
-  margin: 0 0 10px;
-  font: 700 13px/1 var(--font-display);
+.credits-page h2 {
+  margin: 0 0 clamp(10px, 2vh, 16px);
+  font: 700 clamp(16px, 2.6vh, 22px)/1 var(--font-display);
   letter-spacing: 0.2em;
   color: var(--accent);
 }
 
-.credits-panel p {
-  margin: 0 0 6px;
-  font: 400 11px/1.55 var(--font-ui);
+.credits-page p {
+  margin: 0 0 8px;
+  font: 400 clamp(11px, 1.9vh, 14px)/1.6 var(--font-ui);
   color: #b9cad9;
+  max-width: 62ch;
 }
 
 /* Pause & results panels ------------------------------------------------ */
@@ -1402,7 +1528,12 @@ body.has-touch .minimap-panel {
 .panel-results {
   position: relative;
   width: min(560px, 100%);
-  padding: clamp(24px, 4vw, 42px);
+  max-height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(16px, 3.4vmin, 42px);
   border: 1px solid var(--line);
   background: linear-gradient(
     158deg,
@@ -1434,7 +1565,7 @@ body.has-touch .minimap-panel {
 
 .panel-title {
   margin: 0;
-  font: 700 clamp(30px, 5vw, 46px)/0.95 var(--font-display);
+  font: 700 clamp(26px, min(6vw, 9vh), 46px)/0.95 var(--font-display);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #fff;
@@ -1451,7 +1582,7 @@ body.has-touch .minimap-panel {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 26px;
+  margin-top: clamp(14px, 3vh, 26px);
 }
 
 .panel-hint {
@@ -1493,8 +1624,8 @@ body.has-touch .minimap-panel {
 }
 
 .results-score {
-  margin-top: 20px;
-  padding: 16px 0;
+  margin-top: clamp(10px, 2.4vh, 20px);
+  padding: clamp(8px, 1.8vh, 16px) 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   text-align: center;
@@ -1510,7 +1641,7 @@ body.has-touch .minimap-panel {
 .results-score strong {
   display: block;
   margin: 6px 0 4px;
-  font: 700 clamp(44px, 8vw, 68px)/1 var(--font-display);
+  font: 700 clamp(36px, min(9vw, 13vh), 68px)/1 var(--font-display);
   letter-spacing: 0.02em;
   color: #fff;
   text-shadow: 0 0 40px rgba(94, 231, 255, 0.35);
@@ -1531,8 +1662,8 @@ body.has-touch .minimap-panel {
 .results-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 16px;
+  gap: clamp(6px, 1.4vh, 10px);
+  margin-top: clamp(8px, 2vh, 16px);
 }
 
 .results-grid div {
@@ -1555,55 +1686,7 @@ body.has-touch .minimap-panel {
   color: var(--ink);
 }
 
-/* Help panel ------------------------------------------------------------- */
-
-.help-panel {
-  position: fixed;
-  right: clamp(12px, 2.6vw, 36px);
-  top: clamp(12px, 2.6vw, 36px);
-  z-index: 50;
-  width: min(360px, calc(100vw - 24px));
-  padding: 20px 22px;
-  border: 1px solid var(--line-strong);
-  background: rgba(5, 10, 16, 0.96);
-  transform: translateX(110%);
-  visibility: hidden;
-  transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.2, 1), visibility 0.3s;
-  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
-}
-
-body.show-help .help-panel {
-  transform: translateX(0);
-  visibility: visible;
-}
-
-.help-panel h2 {
-  margin: 0 0 12px;
-  font: 700 14px/1 var(--font-display);
-  letter-spacing: 0.2em;
-  color: var(--accent);
-}
-
-.help-panel ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.help-panel li,
-.help-panel p {
-  font: 400 11px/1.55 var(--font-ui);
-  color: #b9cad9;
-}
-
-.help-panel p {
-  margin: 12px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
+/* (Help now lives on the start-screen HOW TO depth page — see .help-page.) */
 
 /* Loading ---------------------------------------------------------------- */
 
@@ -1636,7 +1719,7 @@ body.show-help .help-panel {
   display: flex;
   flex-direction: column;
   align-items: center;
-  font: 700 clamp(40px, 9vw, 74px)/0.86 var(--font-display);
+  font: 700 clamp(36px, min(10vw, 15vh), 74px)/0.86 var(--font-display);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #fff;
@@ -1699,7 +1782,9 @@ body.show-help .help-panel {
 
 .error-panel .box {
   width: min(560px, 100%);
-  padding: 26px;
+  max-height: 100%;
+  overflow: hidden;
+  padding: clamp(16px, 3vmin, 26px);
   border: 1px solid rgba(255, 91, 110, 0.5);
   background: #0b1018;
 }
@@ -1724,20 +1809,6 @@ body.show-help .help-panel {
    ========================================================================== */
 
 @media (max-width: 1080px) {
-  .start-layout {
-    grid-template-columns: 1fr;
-    gap: 26px;
-    align-items: start;
-  }
-
-  .start-hero {
-    padding-top: 6px;
-  }
-
-  .garage-list {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   .car-desc {
     display: none;
   }
@@ -1748,6 +1819,11 @@ body.show-help .help-panel {
 }
 
 @media (max-width: 820px) {
+  #hud {
+    --speedo-size: clamp(150px, 30vmin, 220px);
+    --minimap-w: clamp(120px, 22vmin, 165px);
+  }
+
   .hud-district strong {
     font-size: 16px;
   }
@@ -1756,52 +1832,48 @@ body.show-help .help-panel {
     font-size: 10px;
   }
 
-  .hud-timer {
-    width: 92px;
-    height: 92px;
-  }
-
   .timer-value #hud-time {
     font-size: 27px;
   }
 
-  .hud-meta {
-    top: 122px;
+  .hud-fps {
+    display: none;
   }
 
-  .hud-bottom {
-    width: min(420px, 58vw);
+  .combo strong {
+    font-size: 26px;
   }
 
-  .speedo-panel {
-    transform: scale(0.8);
-    transform-origin: left bottom;
+  .combo-track {
+    width: 92px;
   }
 
-  .minimap-panel {
-    transform: scale(0.76);
-    transform-origin: right bottom;
-  }
-
-  .garage-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .start-title {
-    font-size: clamp(48px, 13vw, 88px);
-  }
-
-  .notifications {
-    top: 20%;
-    width: min(260px, 70vw);
+  .notice strong {
+    font-size: 13px;
   }
 }
 
 @media (max-width: 620px) {
+  /* Portrait phones: two-column HUD grid (speedo | meters), minimap
+     hidden, combo and notices share the middle row in separate cells. */
+  #hud {
+    --speedo-size: clamp(116px, 33vw, 152px);
+    grid-template-columns: var(--speedo-size) minmax(0, 1fr);
+    grid-template-areas:
+      "top top"
+      "combo notices"
+      "speedo meters";
+    column-gap: 10px;
+    padding: 10px 12px calc(10px + var(--touch-zone));
+  }
+
+  .minimap-panel {
+    display: none;
+  }
+
   .hud-top {
-    padding: 14px 14px;
-    grid-template-columns: 1fr auto auto;
     gap: 8px;
+    padding-bottom: 6px;
   }
 
   .hud-district strong {
@@ -1819,13 +1891,13 @@ body.show-help .help-panel {
   }
 
   .hud-timer {
-    width: 74px;
-    height: 74px;
+    width: 72px;
+    height: 72px;
     margin-top: 0;
   }
 
   .timer-value #hud-time {
-    font-size: 22px;
+    font-size: 21px;
   }
 
   .timer-value small {
@@ -1833,110 +1905,79 @@ body.show-help .help-panel {
   }
 
   .hud-score-main strong {
-    font-size: 20px;
+    font-size: 19px;
   }
 
   .hud-best-line {
     font-size: 8px;
   }
 
-  .hud-meta {
-    top: 100px;
-    right: 14px;
-  }
-
   .hud-distance {
-    font-size: 11px;
-  }
-
-  .hud-fps {
-    display: none;
-  }
-
-  .speedo-panel {
-    transform: scale(0.58);
-    left: 2px;
-    bottom: calc(6px + var(--safe-bottom));
-  }
-
-  .minimap-panel {
-    display: none;
+    font-size: 10px;
   }
 
   .hud-bottom {
-    width: calc(100vw - 150px);
-    left: auto;
-    right: 12px;
-    bottom: calc(14px + var(--safe-bottom));
-    transform: none;
-    gap: 6px;
+    gap: 5px;
   }
 
-  body.has-touch .hud-bottom {
-    bottom: calc(118px + var(--safe-bottom));
-    width: calc(100vw - 32px);
+  .meter-head,
+  .checkpoint-head {
+    font-size: 8px;
+    margin-bottom: 3px;
   }
 
   .combo {
-    top: 11%;
-    padding: 6px 12px 8px;
+    padding: 5px 10px 6px;
+    gap: 1px 7px;
   }
 
   .combo strong {
-    font-size: 24px;
+    font-size: 20px;
   }
 
   .combo-track {
-    width: 84px;
-  }
-
-  .notifications {
-    top: 22%;
-    right: 10px;
-    width: min(220px, 62vw);
+    width: 54px;
   }
 
   .notice {
-    padding: 7px 10px 7px 12px;
+    padding: 6px 9px 6px 11px;
   }
 
   .notice strong {
-    font-size: 12px;
+    font-size: 11px;
   }
 
   .notice span {
     font-size: 8px;
   }
 
-  .screen {
-    padding: 16px;
+  .start-tab {
+    min-height: 38px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 8px 10px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    flex: 1 1 auto;
   }
 
-  .screen-inner {
-    padding-bottom: 40px;
+  .start-mute {
+    flex: none;
   }
 
   .start-lede {
     font-size: 12px;
-    margin-top: 16px;
   }
 
-  .start-stats {
-    margin-top: 18px;
-    padding: 10px 0;
-  }
-
-  .start-controls {
-    display: none;
-  }
-
-  .start-actions {
-    margin-top: 20px;
+  .start-stats strong {
+    font-size: 14px;
   }
 
   .btn {
     min-height: 48px;
-    padding: 10px 20px;
+    padding: 10px 18px;
     flex: 1 1 auto;
   }
 
@@ -1945,7 +1986,6 @@ body.show-help .help-panel {
   }
 
   .garage-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -1961,72 +2001,89 @@ body.show-help .help-panel {
     display: none;
   }
 
+  .help-keys {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .panel-actions .btn {
     max-width: none;
-  }
-
-  .results-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .credits-panel {
-    bottom: 12px;
   }
 }
 
 @media (max-height: 560px) and (orientation: landscape) {
+  #hud {
+    --speedo-size: clamp(118px, 37vmin, 168px);
+    --minimap-w: clamp(98px, 31vmin, 138px);
+  }
+
   .hud-timer {
-    width: 82px;
-    height: 82px;
+    width: 78px;
+    height: 78px;
     margin-top: -2px;
   }
 
-  .speedo-panel {
-    transform: scale(0.68);
-    transform-origin: left bottom;
-    bottom: 0;
+  .timer-value #hud-time {
+    font-size: 24px;
   }
 
-  .minimap-panel {
-    transform: scale(0.62);
-    transform-origin: right bottom;
-    bottom: 0;
-  }
-
-  .hud-bottom {
-    bottom: 10px;
-    width: min(460px, 50vw);
-  }
-
-  .hud-top {
-    padding: 12px 18px;
-  }
-
-  .hud-meta {
-    top: 92px;
-  }
-
-  .start-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr);
-    gap: 24px;
-    align-items: center;
-  }
-
-  .start-lede,
-  .start-controls,
-  .start-hint {
+  .hud-fps {
     display: none;
   }
 
-  .start-title {
-    font-size: clamp(44px, 7vw, 72px);
+  .hud-district strong {
+    font-size: 16px;
+  }
+
+  .combo strong {
+    font-size: 24px;
+  }
+
+  .combo-track {
+    width: 88px;
+  }
+
+  /* Start deck: drop secondary copy so home fits short heights. */
+  .start-lede,
+  .start-hint,
+  .start-eyebrow,
+  .garage-note {
+    display: none;
+  }
+
+  .start-stats {
+    margin-top: 10px;
+    padding: 8px 0;
   }
 
   .garage-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
   }
 
-  .car-desc {
+  .panel-hint {
+    display: none;
+  }
+
+  .panel-copy {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+
+  .results-grid strong {
+    font-size: 15px;
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .help-tips {
+    display: none;
+  }
+
+  .hud-best-line {
+    display: none;
+  }
+
+  .start-stats div:nth-child(2) {
     display: none;
   }
 }
