@@ -203,11 +203,14 @@ export class Hud {
     const muted = this.onMute?.('toggle');
     this.el.muteBtn?.classList.toggle('muted', !!muted);
     this.el.muteBtn?.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on');
+    // The icon must reflect state (was stuck on the sounding speaker).
+    if (this.el.muteBtn) this.el.muteBtn.textContent = muted ? '🔇' : '🔊';
     return muted;
   }
 
   setMutedState(muted) {
     this.el.muteBtn?.classList.toggle('muted', muted);
+    if (this.el.muteBtn) this.el.muteBtn.textContent = muted ? '🔇' : '🔊';
   }
 
   setLoading(pct, label = 'LOADING ASSETS') {

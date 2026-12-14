@@ -1078,7 +1078,8 @@ export class Game {
     if (!m) return '';
     const p = this.missionProgress();
     if (m.key === 'speed') {
-      return `${m.label} ${Math.round(p * 3.6)}/${Math.round(m.target * 3.6)} KM/H`;
+      // No unit suffix: the line must stay readable in the narrowest HUD.
+      return `${m.label} ${Math.round(p * 3.6)}/${Math.round(m.target * 3.6)}`;
     }
     if (m.key === 'distance') {
       return `${m.label} ${Math.floor(p)}/${m.target}M`;

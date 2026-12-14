@@ -340,6 +340,22 @@ await evaluate(`document.querySelector('#screen-over .js-quit').click()`);
 await sleep(600);
 console.log('garage return:', JSON.stringify(await evaluate(`({ state: window.__DEV_HUNTER__.state, screen: document.querySelector('.screen.visible')?.id })`)));
 
+// Keyboard activation on focused buttons: Enter on a garage card must only
+// select the car (not start the run); Space on START must start it natively.
+await evaluate(`document.querySelector('.start-tab[data-page="garage"]').click()`);
+await sleep(250);
+await evaluate(`document.querySelector('.car-card[data-car="race"]').focus()`);
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+await sleep(400);
+console.log('enter on garage card:', JSON.stringify(await evaluate(`({ state: window.__DEV_HUNTER__.state, selected: window.__DEV_HUNTER__.selectedCar })`)));
+await evaluate(`document.querySelector('.start-tab[data-page="home"]').click(); document.getElementById('btn-start').focus();`);
+await sleep(200);
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 });
+const spaceStarted = await waitFor('window.__DEV_HUNTER__?.state === "countdown" || window.__DEV_HUNTER__?.state === "playing"', 15000);
+console.log('space on START:', JSON.stringify({ spaceStarted, state: await evaluate(`window.__DEV_HUNTER__?.state`) }));
+
 // --- mobile layout (fresh load with touch emulation) ----------------------
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
@@ -436,6 +452,40 @@ console.log('mobile results:', JSON.stringify(await (async () => {
   })()`);
 })()));
 
+// --- smallest phones (320px): mission line must not truncate -------------
+await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 2, mobile: true });
+await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+let smallReady = false;
+for (let attempt = 0; attempt < 3 && !smallReady; attempt += 1) {
+  await evaluate(`window.__navMark = 1`).catch(() => {});
+  await send('Page.navigate', { url: GAME_URL });
+  smallReady = await waitFor(`!window.__navMark && window.__DEV_HUNTER__?.state === "menu"`, 45000);
+  if (!smallReady) console.log(`small nav attempt ${attempt + 1}: not ready`);
+}
+console.log('small ready:', smallReady);
+await sleep(600);
+await evaluate(`document.getElementById('btn-start').click()`);
+await waitFor('window.__DEV_HUNTER__?.state === "playing"', 45000);
+await evaluate(`(() => { const g = window.__DEV_HUNTER__; g.run.mission = { key: 'speed', label: 'TOP SPEED', target: 64, peak: 21.4, peakCombo: 1, startDistance: 0, startNear: 0, startChips: 0 }; g.run.speed = 21.4; })()`);
+await sleep(900);
+console.log('small hud:', JSON.stringify(await evaluate(`(() => {
+  const r = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+  const overlap = (a, b) => a && b && a.w > 0 && b.w > 0 && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const sels = ['.hud-top', '.speedo-panel', '.hud-bottom', '#touch-boost', '.combo', '.notifications'];
+  const boxes = sels.map((s) => { const b = r(s); return b && b.w > 0 ? { s, ...b } : null; }).filter(Boolean);
+  const hits = [];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (overlap(boxes[i], boxes[j])) hits.push(boxes[i].s + ' x ' + boxes[j].s);
+  const mt = document.querySelector('.mission-text');
+  return { hits, missionTruncated: mt ? mt.scrollWidth > mt.clientWidth + 1 : null, missionText: mt?.textContent, overflowX: document.documentElement.scrollWidth > innerWidth };
+})()`)));
+await evaluate(`window.__DEV_HUNTER__.run.timeLeft = 0.02`);
+await waitFor('window.__DEV_HUNTER__?.state === "over"', 20000);
+await sleep(350);
+console.log('small results:', JSON.stringify(await evaluate(`(() => {
+  const btnsInView = [...document.querySelectorAll('#screen-over button')].every((b) => { const r = b.getBoundingClientRect(); return r.top >= -1 && r.bottom <= innerHeight + 1; });
+  return { btnsInView };
+})()`)));
+
 // --- landscape phone (short height): start pages + pause/results fit -----
 await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
 await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
@@ -481,7 +531,13 @@ await waitFor('window.__DEV_HUNTER__?.state === "over"', 20000);
 await sleep(350);
 console.log('landscape results panel:', JSON.stringify(await evaluate(`(() => {
   const p = document.querySelector('.panel-results').getBoundingClientRect();
-  return { top: Math.round(p.top), bottom: Math.round(p.bottom), fits: p.top >= 0 && p.bottom <= innerHeight + 1 };
+  // Buttons must be inside the viewport, not just the panel box: at short
+  // heights a centered flex panel with overflow hidden clipped them away.
+  const btnsInView = [...document.querySelectorAll('#screen-over button')].every((b) => {
+    const r = b.getBoundingClientRect();
+    return r.top >= -1 && r.bottom <= innerHeight + 1;
+  });
+  return { top: Math.round(p.top), bottom: Math.round(p.bottom), fits: p.top >= 0 && p.bottom <= innerHeight + 1, btnsInView };
 })()`)));
 
 console.log('console errors:', errors.length, JSON.stringify(errors.slice(0, 6)));

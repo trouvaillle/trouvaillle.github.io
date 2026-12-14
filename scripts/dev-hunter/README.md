@@ -7,7 +7,11 @@
 
 1. 스테이징: `pnpm content` (repo root) → `stage/` 생성
 2. 정적 서버: `stage/`를 루트로 서빙 (예: `python -m http.server 8100` 을
-   `stage/` 안에서 실행, 또는 다른 포트/호스트로 서빙하고 아래 환경변수로 지정)
+   `stage/` 안에서 실행, 또는 다른 포트/호스트로 서빙하고 아래 환경변수로 지정).
+   `favicon.png`는 postbuild가 빌드 산출물(`dist/`)에 복사하므로 `stage/`만
+   서빙하면 파비콘 404가 잡힐 수 있다 — `stage/`에 복사하거나 `dist/`를 서빙할 것.
+   대량 에셋을 한 번에 로드하므로 연결 대기열이 큰 서버(예: `ThreadingHTTPServer`
+   의 `request_queue_size` 상향)가 안정적이다.
 3. 헤드리스 Chrome (신선한 프로필 필수 — 캐시 잔존 시 구버전 파일이 보일 수 있음):
 
    ```sh

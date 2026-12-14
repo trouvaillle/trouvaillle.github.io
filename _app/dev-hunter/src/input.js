@@ -45,7 +45,14 @@ export class Input {
 
   onKeyDown(event) {
     const code = event.code;
+    // When a button has focus, Space/Enter belong to native button
+    // activation: preventDefault-ing Space cancels the keyup click, and
+    // emitting 'confirm' for Enter would fire alongside the native click
+    // (e.g. Enter on a garage card would start the run instead of merely
+    // selecting the car, and Enter on START would start twice).
+    const onButton = event.target?.closest?.('button');
     if (KEY_LEFT.has(code) || KEY_RIGHT.has(code) || KEY_BRAKE.has(code) || KEY_THROTTLE.has(code) || KEY_BOOST.has(code)) {
+      if (onButton && code === 'Space') return;
       if (!event.repeat) {
         if (KEY_BOOST.has(code)) this.emit('boostPressed');
       }
@@ -58,7 +65,7 @@ export class Input {
     if (code === 'Escape' || code === 'KeyP') this.emit('pause');
     else if (code === 'KeyR') this.emit('restart');
     else if (code === 'KeyM') this.emit('mute');
-    else if (code === 'Enter' || code === 'NumpadEnter') this.emit('confirm');
+    else if ((code === 'Enter' || code === 'NumpadEnter') && !onButton) this.emit('confirm');
     else if (code === 'KeyH') this.emit('help');
   }
 
