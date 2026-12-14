@@ -121,11 +121,15 @@ export function PlayerPage() {
             aria-label="재생 위치"
           />
 
+          <div className="player__info">
+            <p className="player__now">Now playing</p>
+            <h2 className="player__title">{track.name}</h2>
+          </div>
+
           <div className="player__row">
-            <div className="player__info">
-              <p className="player__now">Now playing</p>
-              <h2 className="player__title">{track.name}</h2>
-            </div>
+            <span className="player__time">
+              {formatTime(time)} / {formatTime(duration)}
+            </span>
 
             <div className="player__controls">
               <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label="이전 곡">
@@ -148,25 +152,20 @@ export function PlayerPage() {
               </button>
             </div>
 
-            <div className="player__side">
-              <span className="player__time">
-                {formatTime(time)} / {formatTime(duration)}
-              </span>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={cycleRepeat}
-                aria-label={`반복: ${repeatLabel}`}
-                title={`반복: ${repeatLabel}`}
-                style={repeat === "none" ? undefined : { color: "var(--accent)" }}
-              >
-                {repeat === "one" ? (
-                  <Repeat1 className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <Repeat className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="icon-btn player__repeat"
+              onClick={cycleRepeat}
+              aria-label={`반복: ${repeatLabel}`}
+              title={`반복: ${repeatLabel}`}
+              style={repeat === "none" ? undefined : { color: "var(--accent)" }}
+            >
+              {repeat === "one" ? (
+                <Repeat1 className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Repeat className="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
           </div>
 
           <audio
