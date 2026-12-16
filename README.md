@@ -55,7 +55,7 @@ visible: true          # false면 목록/사이트맵에서 제외되고 URL만 
 
 ```
 _posts/        글 원본 (Markdown)
-_app/          정적 앱/게임 (프론트매터만 제거해 기존 경로로 서빙)
+_app/          정적 앱/게임 + Vite 하위 앱 (app-meta.json이 있으면 content 단계에서 빌드)
 assets/        이미지·음악·게임 자산
 contents/      글 첨부 이미지
 scripts/       content / postbuild / verify

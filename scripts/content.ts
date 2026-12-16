@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -82,6 +83,26 @@ const AppFrontmatter = z
   })
   .passthrough();
 
+// Self-contained Vite apps under _app/<name> describe themselves with
+// app-meta.json. Their production build is staged into stage/app/<name>/.
+const BuildableAppMeta = z
+  .object({
+    title: z.string().min(1),
+    date: z.unknown().optional(),
+    permalink: z.string().min(1),
+    visible: z.unknown().optional(),
+  })
+  .passthrough();
+
+type BuildableApp = {
+  dir: string;
+  name: string;
+  title: string;
+  date: Date;
+  permalink: string;
+  visible: boolean;
+};
+
 function toBool(value: unknown, fallback = true): boolean {
   if (value === undefined || value === null) return fallback;
   if (typeof value === "boolean") return value;
@@ -145,13 +166,14 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return results;
 }
 
-async function walk(dir: string): Promise<string[]> {
+async function walk(dir: string, skipDirs?: Set<string>): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true });
   const files: string[] = [];
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      files.push(...(await walk(full)));
+      if (skipDirs?.has(full)) continue;
+      files.push(...(await walk(full, skipDirs)));
     } else {
       files.push(full);
     }
@@ -470,12 +492,124 @@ async function copyAppAsset(source: string, dest: string): Promise<void> {
   await fs.copyFile(source, dest);
 }
 
+async function fileExists(target: string): Promise<boolean> {
+  try {
+    await fs.access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function runAppCommand(command: string, args: string[], cwd: string, shell = false): Promise<void> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      command,
+      args,
+      { cwd, shell, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
+      (error, stdout, stderr) => {
+        if (error) {
+          const detail = `${stderr || ""}\n${stdout || ""}`.trim();
+          reject(
+            new Error(
+              `${command} ${args.join(" ")} failed in ${path.relative(ROOT, cwd) || "."}` +
+                `${detail ? `\n${detail}` : `\n${error.message}`}`,
+            ),
+          );
+          return;
+        }
+        resolve();
+      },
+    );
+  });
+}
+
+async function findBuildableApps(): Promise<BuildableApp[]> {
+  const apps: BuildableApp[] = [];
+  const entries = await fs.readdir(APP_DIR, { withFileTypes: true });
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const dir = path.join(APP_DIR, entry.name);
+    const metaFile = path.join(dir, "app-meta.json");
+    if (!(await fileExists(metaFile))) continue;
+
+    const parsed = BuildableAppMeta.safeParse(JSON.parse(await fs.readFile(metaFile, "utf8")));
+    if (!parsed.success) {
+      throw new Error(
+        `${path.relative(ROOT, metaFile)}: invalid app meta -> ${parsed.error.issues
+          .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+          .join(", ")}`,
+      );
+    }
+
+    const fm = parsed.data;
+    const permalink = fm.permalink.startsWith("/") ? fm.permalink : `/${fm.permalink}`;
+    const expected = `/app/${entry.name}/`;
+    if (permalink !== expected) {
+      throw new Error(`${path.relative(ROOT, metaFile)}: permalink must be "${expected}" (got "${permalink}")`);
+    }
+
+    apps.push({
+      dir,
+      name: entry.name,
+      title: fm.title,
+      date: parseDate(fm.date),
+      permalink,
+      visible: toBool(fm.visible),
+    });
+  }
+
+  return apps.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function buildViteApp(app: BuildableApp): Promise<void> {
+  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+  const useShell = process.platform === "win32";
+  const viteBin = path.join(app.dir, "node_modules", "vite", "bin", "vite.js");
+
+  if (!(await fileExists(viteBin))) {
+    console.log(`[content] installing dependencies for app "${app.name}"`);
+    await runAppCommand(npm, ["ci", "--no-audit", "--no-fund"], app.dir, useShell);
+  }
+
+  console.log(`[content] building app "${app.name}"`);
+  await runAppCommand(npm, ["run", "build"], app.dir, useShell);
+}
+
+async function stageBuildableApp(app: BuildableApp, appOut: string): Promise<void> {
+  await buildViteApp(app);
+
+  const distDir = path.join(app.dir, "dist");
+  if (!(await fileExists(path.join(distDir, "index.html")))) {
+    throw new Error(`App "${app.name}" did not produce dist/index.html`);
+  }
+
+  const targetDir = path.join(appOut, app.name);
+  await fs.rm(targetDir, { recursive: true, force: true });
+  await fs.mkdir(targetDir, { recursive: true });
+  await fs.cp(distDir, targetDir, { recursive: true, force: true });
+
+  // `/app/<name>` resolves to the canonical `/app/<name>/` build.
+  const alias = path.join(appOut, `${app.name}.html`);
+  await fs.writeFile(
+    alias,
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${app.title}</title>` +
+      `<link rel="canonical" href="${app.permalink}">` +
+      `<meta http-equiv="refresh" content="0; url=${app.permalink}"></head>` +
+      `<body><p><a href="${app.permalink}">${app.title}</a></p></body></html>\n`,
+    "utf8",
+  );
+}
+
 async function stageApps(): Promise<AppEntry[]> {
   const appOut = path.join(GEN_DIR, "app");
   await fs.rm(appOut, { recursive: true, force: true });
   await fs.mkdir(appOut, { recursive: true });
 
-  const files = await walk(APP_DIR);
+  const buildableApps = await findBuildableApps();
+  const buildableDirs = new Set(buildableApps.map((app) => app.dir));
+  const files = await walk(APP_DIR, buildableDirs);
   const appFiles: string[] = [];
   for (const file of files.filter((f) => f.endsWith(".html"))) {
     const raw = await fs.readFile(file, "utf8");
@@ -552,6 +686,18 @@ async function stageApps(): Promise<AppEntry[]> {
       dateLabel: toDateLabel(date),
       permalink,
       visible: toBool(fm.visible),
+    });
+  }
+
+  for (const app of buildableApps) {
+    await stageBuildableApp(app, appOut);
+    entries.push({
+      slug: app.name,
+      title: app.title,
+      date: app.date.toISOString(),
+      dateLabel: toDateLabel(app.date),
+      permalink: app.permalink,
+      visible: app.visible,
     });
   }
 
@@ -704,11 +850,18 @@ export async function buildContent(): Promise<void> {
         buildContent().catch((error: unknown) => console.error("[content]", error));
       }, 200);
     };
+    const ignoredWatchDirs = new Set(["node_modules", "dist", ".git", ".vite", ".cache"]);
     for (const dir of [POSTS_DIR, APP_DIR, path.join(ASSETS_DIR, "music")]) {
       try {
         // eslint-disable-next-line no-restricted-syntax
-        const watcher = await import("node:fs");
-        watcher.watch(dir, { recursive: true }, schedule);
+        const fsWatch = await import("node:fs");
+        fsWatch.watch(dir, { recursive: true }, (_event, filename) => {
+          if (filename) {
+            const parts = String(filename).split(/[\\/]/);
+            if (parts.some((part) => ignoredWatchDirs.has(part))) return;
+          }
+          schedule();
+        });
       } catch (error) {
         console.warn(`[content] watch unavailable for ${dir}`, error);
       }
