@@ -229,7 +229,22 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         };
       }
 
-      if (state.board[cell] === digit) return state;
+      // Pressing the same digit again clears the cell. Given cells were already
+      // rejected above, so fixed cells can never be erased here.
+      if (state.board[cell] === digit) {
+        const board = state.board.slice();
+        const notes = state.notes.slice();
+        board[cell] = 0;
+        notes[cell] = 0;
+        return {
+          ...state,
+          board,
+          notes,
+          history,
+          future: [],
+          lastEvent: nextEvent(state, 'erase', cell),
+        };
+      }
 
       const board = state.board.slice();
       const notes = state.notes.slice();

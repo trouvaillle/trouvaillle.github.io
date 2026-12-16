@@ -210,8 +210,9 @@ export default function App() {
 
       if (current.notesMode) {
         play('note');
+      } else if (current.board[current.selected] === digit) {
+        play('erase');
       } else {
-        if (current.board[current.selected] === digit) return;
         const wrong = digit !== current.solution[current.selected];
         play(wrong ? 'error' : 'place');
         if (wrong) vibrate(25);

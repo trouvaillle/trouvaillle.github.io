@@ -184,19 +184,47 @@ describe('game reducer', () => {
     expect(state.notes[6]).toBe((1 << 6) | (1 << 7));
   });
 
-  it('ignores edits on given cells and repeated identical digits', () => {
+  it('clears an editable cell when the same digit is pressed again', () => {
+    let state = ready();
+    state = gameReducer(state, { type: 'SELECT_CELL', index: 2 });
+    // Cell 2 must be 4. Entering 4 places it, pressing 4 again clears it.
+    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 4 });
+    expect(state.board[2]).toBe(4);
+    const historyAfterPlace = state.history.length;
+
+    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 4 });
+    expect(state.board[2]).toBe(0);
+    expect(state.notes[2]).toBe(0);
+    expect(state.lastEvent?.type).toBe('erase');
+    expect(state.lastEvent?.cell).toBe(2);
+    expect(state.history).toHaveLength(historyAfterPlace + 1);
+    expect(state.mistakes).toBe(0);
+
+    // Undo restores the placed digit, redo clears it again.
+    state = gameReducer(state, { type: 'UNDO' });
+    expect(state.board[2]).toBe(4);
+    state = gameReducer(state, { type: 'REDO' });
+    expect(state.board[2]).toBe(0);
+
+    // A different digit still replaces the placed value normally.
+    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 4 });
+    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 5 });
+    expect(state.board[2]).toBe(5);
+  });
+
+  it('never clears or edits given cells, even with the same digit', () => {
     let state = ready();
     state = gameReducer(state, { type: 'SELECT_CELL', index: 0 });
+
+    // Pressing the given cell's own digit must not clear it.
+    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: SOLUTION[0] });
+    expect(state.board[0]).toBe(SOLUTION[0]);
+    expect(state.history).toHaveLength(0);
+
     state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 9 });
     state = gameReducer(state, { type: 'ERASE' });
     expect(state.board[0]).toBe(SOLUTION[0]);
     expect(state.history).toHaveLength(0);
-
-    state = gameReducer(state, { type: 'SELECT_CELL', index: 2 });
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 4 });
-    const historyAfterFirst = state.history.length;
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 4 });
-    expect(state.history).toHaveLength(historyAfterFirst);
   });
 
   it('gives a hint, counters it, and declares a win on the last cell', () => {
