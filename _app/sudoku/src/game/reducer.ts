@@ -127,6 +127,12 @@ export function findHint(state: GameState): { cell: number; digit: number } | nu
   return { cell: target, digit: solution[target] };
 }
 
+function normalizeSelection(state: GameState): GameState {
+  if (state.selectedDigit === null || state.tool === 'notes') return state;
+  if (!isDigitExhausted(state, state.selectedDigit)) return state;
+  return { ...state, selectedDigit: null };
+}
+
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'START_LOADING': {
@@ -180,13 +186,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (action.digit !== null && (!Number.isInteger(action.digit) || action.digit < 1 || action.digit > 9)) {
         return state;
       }
-      const nextDigit =
-        action.digit === null || state.selectedDigit === action.digit ? null : action.digit;
-      if (nextDigit === state.selectedDigit && (state.tool !== 'erase' || nextDigit === null)) {
-        return state;
+      if (action.digit === null) {
+        return state.selectedDigit === null ? state : { ...state, selectedDigit: null };
       }
-      const tool: Tool = nextDigit !== null && state.tool === 'erase' ? 'number' : state.tool;
-      return { ...state, selectedDigit: nextDigit, tool };
+      if (state.selectedDigit === action.digit) {
+        return { ...state, selectedDigit: null };
+      }
+      // Exhausted digits stay usable only in pencil mode; clear any stale selection.
+      if (state.tool !== 'notes' && isDigitExhausted(state, action.digit)) {
+        return state.selectedDigit === null ? state : { ...state, selectedDigit: null };
+      }
+      const tool: Tool = state.tool === 'erase' ? 'number' : state.tool;
+      return { ...state, selectedDigit: action.digit, tool };
     }
 
     case 'TAP_CELL': {
@@ -196,8 +207,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const cell = action.index;
       // Fixed cells can never be edited, even when a digit or the eraser is active.
       if (state.puzzle[cell] !== 0) return state;
-
-      const history = [...state.history, snapshotOf(state)].slice(-HISTORY_LIMIT);
 
       if (state.tool === 'erase') {
         if (state.board[cell] === 0 && state.notes[cell] === 0) return state;
@@ -209,7 +218,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           ...state,
           board,
           notes,
-          history,
+          history: [...state.history, snapshotOf(state)].slice(-HISTORY_LIMIT),
           future: [],
           lastEvent: nextEvent(state, 'erase', cell),
         };
@@ -217,6 +226,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
       const digit = state.selectedDigit;
       if (digit === null) return state;
+      if (state.tool !== 'notes' && isDigitExhausted(state, digit)) {
+        return { ...state, selectedDigit: null };
+      }
+      const history = [...state.history, snapshotOf(state)].slice(-HISTORY_LIMIT);
       const bit = 1 << (digit - 1);
 
       if (state.tool === 'notes') {
@@ -281,7 +294,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const mistakes = state.mistakes + (wrong ? 1 : 0);
       const won = !wrong && isComplete(board, state.solution);
 
-      return {
+      return normalizeSelection({
         ...state,
         board,
         notes,
@@ -290,7 +303,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         future: [],
         status: won ? 'won' : state.status,
         lastEvent: nextEvent(state, wrong ? 'error' : 'place', cell),
-      };
+      });
     }
 
     case 'UNDO': {
@@ -298,7 +311,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const previous = state.history[state.history.length - 1];
       const history = state.history.slice(0, -1);
       const future = [snapshotOf(state), ...state.future].slice(0, HISTORY_LIMIT);
-      return {
+      return normalizeSelection({
         ...state,
         board: previous.board.slice(),
         notes: previous.notes.slice(),
@@ -307,14 +320,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         history,
         future,
         lastEvent: nextEvent(state, 'undo'),
-      };
+      });
     }
 
     case 'REDO': {
       if (state.status !== 'playing' || state.future.length === 0) return state;
       const [next, ...future] = state.future;
       const history = [...state.history, snapshotOf(state)].slice(-HISTORY_LIMIT);
-      return {
+      return normalizeSelection({
         ...state,
         board: next.board.slice(),
         notes: next.notes.slice(),
@@ -323,7 +336,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         history,
         future,
         lastEvent: nextEvent(state, 'redo'),
-      };
+      });
     }
 
     case 'HINT': {
@@ -342,7 +355,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
 
       const won = isComplete(board, state.solution);
-      return {
+      return normalizeSelection({
         ...state,
         board,
         notes,
@@ -351,17 +364,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         future: [],
         status: won ? 'won' : state.status,
         lastEvent: nextEvent(state, 'hint', cell),
-      };
+      });
     }
 
     case 'TOGGLE_NOTES': {
       if (state.status !== 'playing') return state;
-      return { ...state, tool: state.tool === 'notes' ? 'number' : 'notes' };
+      return normalizeSelection({ ...state, tool: state.tool === 'notes' ? 'number' : 'notes' });
     }
 
     case 'TOGGLE_ERASER': {
       if (state.status !== 'playing') return state;
-      return { ...state, tool: state.tool === 'erase' ? 'number' : 'erase' };
+      return normalizeSelection({ ...state, tool: state.tool === 'erase' ? 'number' : 'erase' });
     }
 
     case 'TOGGLE_PAUSE': {
@@ -390,6 +403,19 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     default:
       return state;
   }
+}
+
+/** True when all nine copies of a digit are already correctly placed. */
+export function isDigitExhausted(state: GameState, digit: number): boolean {
+  if (!Number.isInteger(digit) || digit < 1 || digit > 9) return true;
+  let count = 0;
+  for (let index = 0; index < 81; index += 1) {
+    if (state.board[index] === digit && state.solution[index] === digit) {
+      count += 1;
+      if (count >= 9) return true;
+    }
+  }
+  return false;
 }
 
 export function getRemainingDigits(state: GameState): number[] {

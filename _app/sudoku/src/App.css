@@ -1047,7 +1047,20 @@ kbd {
 }
 
 .numpad__key--exhausted {
-  opacity: 0.55;
+  opacity: 0.36;
+  color: var(--muted);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
+  border-color: rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+}
+
+.numpad__key--exhausted .numpad__digit {
+  color: var(--muted);
+  text-shadow: none;
+}
+
+.numpad__key--exhausted .numpad__left {
+  opacity: 0.5;
 }
 
 .numpad__key--selected,

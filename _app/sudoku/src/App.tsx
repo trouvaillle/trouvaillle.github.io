@@ -13,6 +13,7 @@ import {
   getProgress,
   getRemainingDigits,
   hasProgress,
+  isDigitExhausted,
   type GameState,
 } from './game/reducer';
 import {
@@ -204,7 +205,15 @@ export default function App() {
 
   const handleSelectDigit = useCallback(
     (digit: number) => {
-      if (stateRef.current.status !== 'playing') return;
+      const current = stateRef.current;
+      if (current.status !== 'playing') return;
+      if (
+        current.tool !== 'notes' &&
+        current.selectedDigit !== digit &&
+        isDigitExhausted(current, digit)
+      ) {
+        return;
+      }
       play('tap');
       dispatch({ type: 'SELECT_DIGIT', digit });
     },
@@ -223,6 +232,7 @@ export default function App() {
       } else {
         const digit = current.selectedDigit;
         if (digit === null) return;
+        if (current.tool !== 'notes' && isDigitExhausted(current, digit)) return;
         const bit = 1 << (digit - 1);
         if (current.tool === 'notes') {
           const hasNote = current.board[index] === 0 && (current.notes[index] & bit) !== 0;
@@ -424,6 +434,11 @@ export default function App() {
   const conflicts = useMemo(() => findConflicts(state.board), [state.board]);
   const progress = useMemo(() => getProgress(state), [state.puzzle, state.board, state.solution]);
   const remaining = useMemo(() => getRemainingDigits(state), [state.board, state.solution]);
+  const activeDigit = useMemo(() => {
+    if (state.selectedDigit === null) return null;
+    if (state.tool !== 'notes' && (remaining[state.selectedDigit] ?? 0) === 0) return null;
+    return state.selectedDigit;
+  }, [state.selectedDigit, state.tool, remaining]);
 
   const playing = state.status === 'playing';
   const canUndo = playing && state.history.length > 0;
@@ -479,7 +494,7 @@ export default function App() {
               solution={state.solution}
               board={state.board}
               notes={state.notes}
-              selectedDigit={state.selectedDigit}
+              selectedDigit={activeDigit}
               conflicts={conflicts}
               lastEvent={state.lastEvent}
               status={state.status}
@@ -491,7 +506,7 @@ export default function App() {
             />
 
             <ControlPanel
-              selectedDigit={state.selectedDigit}
+              selectedDigit={activeDigit}
               tool={state.tool}
               disabled={!playing}
               remaining={remaining}

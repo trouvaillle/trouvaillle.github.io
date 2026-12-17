@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { findConflicts } from './bits';
 import { gradePuzzle } from './grader';
 import { generatePuzzle } from './generator';
-import { createInitialState, gameReducer, getProgress, getRemainingDigits, hasProgress, type GameState } from './reducer';
+import {
+  createInitialState,
+  gameReducer,
+  getProgress,
+  getRemainingDigits,
+  hasProgress,
+  isDigitExhausted,
+  type GameState,
+} from './reducer';
 import { countSolutions, isSolvedGrid, solveBoard } from './solver';
 import { DIFFICULTIES, DIFFICULTY_META, type Difficulty, type Puzzle } from './types';
 
@@ -159,9 +167,9 @@ describe('game reducer', () => {
     expect(state.future).toHaveLength(0);
 
     // A wrong digit counts a mistake; a different digit replaces it.
-    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 1 });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 3 });
     state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
-    expect(state.board[2]).toBe(1);
+    expect(state.board[2]).toBe(3);
     expect(state.mistakes).toBe(1);
     expect(state.lastEvent?.type).toBe('error');
     expect(hasProgress(state)).toBe(true);
@@ -180,7 +188,7 @@ describe('game reducer', () => {
     state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 3 });
     expect(state.selectedDigit).toBeNull();
 
-    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 6 });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 5 });
     state = gameReducer(state, { type: 'TOGGLE_ERASER' });
     expect(state.tool).toBe('erase');
     state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 7 });
@@ -189,22 +197,83 @@ describe('game reducer', () => {
     expect(gameReducer(state, { type: 'SELECT_DIGIT', digit: null }).selectedDigit).toBeNull();
   });
 
+  it('locks exhausted digits outside pencil mode and clears the selection on the ninth placement', () => {
+    const fours = SOLUTION.map((value, index) => (value === 4 ? index : -1)).filter((index) => index >= 0);
+    expect(fours).toHaveLength(9);
+    const spare = SOLUTION.findIndex((value) => value !== 4);
+    const puzzle = SOLUTION.slice();
+    for (const index of fours) puzzle[index] = 0;
+    puzzle[spare] = 0;
+
+    let state = ready(puzzle);
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 4 });
+    expect(state.selectedDigit).toBe(4);
+
+    for (let i = 0; i < 8; i += 1) {
+      state = gameReducer(state, { type: 'TAP_CELL', index: fours[i] });
+      expect(state.selectedDigit).toBe(4);
+      expect(getRemainingDigits(state)[4]).toBe(8 - i);
+    }
+    expect(isDigitExhausted(state, 4)).toBe(false);
+
+    state = gameReducer(state, { type: 'TAP_CELL', index: fours[8] });
+    expect(state.board[fours[8]]).toBe(4);
+    expect(state.status).toBe('playing');
+    expect(isDigitExhausted(state, 4)).toBe(true);
+    expect(getRemainingDigits(state)[4]).toBe(0);
+    expect(state.selectedDigit).toBeNull();
+
+    // Exhausted digits cannot be selected again in number mode, but pencil mode still allows them.
+    expect(gameReducer(state, { type: 'SELECT_DIGIT', digit: 4 })).toBe(state);
+    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 4 });
+    expect(state.selectedDigit).toBe(4);
+    state = gameReducer(state, { type: 'TAP_CELL', index: spare });
+    expect(state.notes[spare]).toBe(1 << 3);
+    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    expect(state.tool).toBe('number');
+    expect(state.selectedDigit).toBeNull();
+  });
+
+  it('ignores stale selections and cell taps for exhausted digits in number mode', () => {
+    const puzzle = SOLUTION.map((value) => (value === 4 ? 4 : 0));
+    let state = ready(puzzle);
+    expect(isDigitExhausted(state, 4)).toBe(true);
+    expect(getRemainingDigits(state)[4]).toBe(0);
+
+    const beforeSelect = state;
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 4 });
+    expect(state).toBe(beforeSelect);
+
+    // Pencil mode can still select the exhausted digit for notes.
+    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 4 });
+    expect(state.selectedDigit).toBe(4);
+
+    // A stale exhausted selection in number mode is cleared and never writes to the board.
+    const stale: GameState = { ...ready(puzzle), selectedDigit: 4 };
+    state = gameReducer(stale, { type: 'TAP_CELL', index: 0 });
+    expect(state.board[0]).toBe(0);
+    expect(state.selectedDigit).toBeNull();
+    expect(state.history).toHaveLength(0);
+  });
+
   it('toggles pencil notes and removes peer notes when a digit is placed', () => {
     let state = ready();
-    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 1 });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 3 });
     state = gameReducer(state, { type: 'TOGGLE_NOTES' });
     expect(state.tool).toBe('notes');
 
     state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
     state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 2 });
     state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
-    expect(state.notes[4]).toBe((1 << 0) | (1 << 1));
+    expect(state.notes[4]).toBe((1 << 2) | (1 << 1));
     expect(state.board[4]).toBe(0);
     expect(state.lastEvent?.type).toBe('note');
 
     // Tap again with the same selected digit to remove that note.
     state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
-    expect(state.notes[4]).toBe(1 << 0);
+    expect(state.notes[4]).toBe(1 << 2);
     expect(state.lastEvent?.type).toBe('erase');
     expect(state.history).toHaveLength(3);
 
@@ -227,7 +296,7 @@ describe('game reducer', () => {
 
     state = gameReducer(state, { type: 'UNDO' });
     expect(state.board[4]).toBe(0);
-    expect(state.notes[4]).toBe(1 << 0);
+    expect(state.notes[4]).toBe(1 << 2);
     expect(state.notes[6]).toBe((1 << 6) | (1 << 7));
   });
 

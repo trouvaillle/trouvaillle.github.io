@@ -104,17 +104,19 @@ export function ControlPanel({
         {DIGITS.map((digit) => {
           const left = remaining[digit] ?? 0;
           const exhausted = left === 0;
+          const locked = exhausted && tool !== 'notes';
           const selected = selectedDigit === digit;
           return (
             <button
               key={digit}
               type="button"
               className={`numpad__key${selected ? ' numpad__key--selected' : ''}${
-                exhausted ? ' numpad__key--exhausted' : ''
+                locked ? ' numpad__key--exhausted' : ''
               }`}
               onClick={() => onSelectDigit(digit)}
-              disabled={disabled}
+              disabled={disabled || locked}
               aria-pressed={selected}
+              title={locked ? '9개를 모두 채운 숫자예요' : undefined}
               aria-label={`${digit} 숫자 선택${selected ? ', 선택됨' : ''}${
                 exhausted ? ', 모두 사용함' : `, ${left}개 남음`
               }`}
