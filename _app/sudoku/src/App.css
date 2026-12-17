@@ -654,9 +654,15 @@ kbd {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Entry stagger plays once for a new board. Zero specificity lets the input
+   animations (pop/shake/flash) replace it cleanly, and stopping the rule when
+   the board finishes entering prevents those classes from replaying it. */
+:where(.board--enter .cell:not(.cell--settled)) {
   animation: cell-enter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   animation-delay: var(--cell-delay, 0ms);
-  -webkit-tap-highlight-color: transparent;
 }
 
 .cell--given {

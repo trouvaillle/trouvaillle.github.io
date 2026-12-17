@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { LoaderCircle, Pause, Play, TriangleAlert } from 'lucide-react';
 import type { GameStatus, InputEvent } from '../game/reducer';
 
@@ -20,6 +20,7 @@ interface BoardProps {
 }
 
 const NOTE_DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const ENTER_ANIMATION_MS = 800;
 
 function cellAriaLabel(
   index: number,
@@ -58,6 +59,16 @@ export function Board({
 }: BoardProps) {
   const selectedValue = selectedDigit ?? 0;
 
+  // The staggered cell entrance animation only runs for a new board. It is
+  // disabled afterwards so input animations can be removed without replaying it.
+  const [enteredKey, setEnteredKey] = useState<string | null>(null);
+  const entering = gameKey !== null && enteredKey !== gameKey;
+  useEffect(() => {
+    if (gameKey === null || gameKey === enteredKey) return;
+    const id = window.setTimeout(() => setEnteredKey(gameKey), ENTER_ANIMATION_MS);
+    return () => window.clearTimeout(id);
+  }, [gameKey, enteredKey]);
+
   // Keep the latest event sequence per cell so only the touched cell replays
   // its pop/shake animation, while the board itself remounts for a new game.
   const gameKeyRef = useRef<string | null | undefined>(undefined);
@@ -95,6 +106,7 @@ export function Board({
       isSame ? 'cell--same' : '',
       isError ? 'cell--error' : '',
       hasNotes ? 'cell--notes' : '',
+      eventSeqRef.current[index] !== 0 ? 'cell--settled' : '',
       animationClass,
     ]
       .filter(Boolean)
@@ -153,7 +165,7 @@ export function Board({
             <div
               className={`board${status === 'loading' ? ' board--loading' : ''}${
                 status === 'paused' ? ' board--paused' : ''
-              }`}
+              }${entering ? ' board--enter' : ''}`}
               role="grid"
               aria-label="스도쿠 보드"
               aria-rowcount={9}
