@@ -1,6 +1,5 @@
-import { useMemo, useRef, type CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import { LoaderCircle, Pause, Play, TriangleAlert } from 'lucide-react';
-import { PEERS } from '../game/bits';
 import type { GameStatus, InputEvent } from '../game/reducer';
 
 interface BoardProps {
@@ -9,13 +8,13 @@ interface BoardProps {
   solution: number[];
   board: number[];
   notes: number[];
-  selected: number | null;
+  selectedDigit: number | null;
   conflicts: Set<number>;
   lastEvent: InputEvent | null;
   status: GameStatus;
   progress: { filled: number; total: number; percent: number };
   errorMessage: string | null;
-  onSelect: (index: number) => void;
+  onCellTap: (index: number) => void;
   onResume: () => void;
   onRetry: () => void;
 }
@@ -47,21 +46,17 @@ export function Board({
   solution,
   board,
   notes,
-  selected,
+  selectedDigit,
   conflicts,
   lastEvent,
   status,
   progress,
   errorMessage,
-  onSelect,
+  onCellTap,
   onResume,
   onRetry,
 }: BoardProps) {
-  const selectedValue = selected !== null ? (board[selected] ?? 0) : 0;
-  const selectedPeers = useMemo(
-    () => (selected === null ? null : new Set(PEERS[selected])),
-    [selected],
-  );
+  const selectedValue = selectedDigit ?? 0;
 
   // Keep the latest event sequence per cell so only the touched cell replays
   // its pop/shake animation, while the board itself remounts for a new game.
@@ -80,8 +75,6 @@ export function Board({
     const value = board[index] ?? 0;
     const isGiven = (puzzle[index] ?? 0) !== 0;
     const noteMask = notes[index] ?? 0;
-    const isSelected = index === selected;
-    const isPeer = selectedPeers?.has(index) ?? false;
     const isSame = value !== 0 && selectedValue !== 0 && value === selectedValue;
     const isError = !isGiven && value !== 0 && (value !== solution[index] || conflicts.has(index));
     const hasNotes = !isGiven && value === 0 && noteMask !== 0;
@@ -99,8 +92,6 @@ export function Board({
     const className = [
       'cell',
       isGiven ? 'cell--given' : value !== 0 ? 'cell--user' : '',
-      isSelected ? 'cell--selected' : '',
-      isPeer ? 'cell--peer' : '',
       isSame ? 'cell--same' : '',
       isError ? 'cell--error' : '',
       hasNotes ? 'cell--notes' : '',
@@ -119,12 +110,11 @@ export function Board({
         id={`cell-${index}`}
         role="gridcell"
         className={className}
-        aria-selected={isSelected}
         aria-invalid={isError || undefined}
         aria-readonly={isGiven || undefined}
         aria-label={cellAriaLabel(index, value, isGiven, isError, noteMask)}
         style={{ '--cell-delay': `${delay}ms` } as CSSProperties}
-        onClick={() => onSelect(index)}
+        onClick={() => onCellTap(index)}
       >
         {value !== 0 ? (
           <span className="cell__value">{value}</span>
@@ -168,7 +158,6 @@ export function Board({
               aria-label="스도쿠 보드"
               aria-rowcount={9}
               aria-colcount={9}
-              aria-activedescendant={selected !== null ? `cell-${selected}` : undefined}
               tabIndex={0}
             >
               {cells}

@@ -104,75 +104,122 @@ function ready(puzzle: number[] = PUZZLE, solution: number[] = SOLUTION, difficu
 }
 
 describe('game reducer', () => {
-  it('starts a ready game with the first empty cell selected', () => {
+  it('starts a ready game with no selected digit and number mode', () => {
     const state = ready();
     expect(state.status).toBe('playing');
     expect(state.board).toEqual(PUZZLE);
-    expect(state.selected).toBe(2);
+    expect(state.selectedDigit).toBeNull();
+    expect(state.tool).toBe('number');
     expect(state.elapsedMs).toBe(0);
     expect(hasProgress(state)).toBe(false);
     expect(getProgress(state).filled).toBe(0);
     expect(getProgress(state).total).toBe(12);
   });
 
-  it('counts mistakes, erases, and undoes/redoes cleanly', () => {
+  it('does nothing when a cell is tapped without a selected digit', () => {
     let state = ready();
-    // Cell 2 must be 4. Entering 1 is wrong.
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 1 });
-    expect(state.board[2]).toBe(1);
-    expect(state.mistakes).toBe(1);
-    expect(state.lastEvent?.type).toBe('error');
-    expect(state.history).toHaveLength(1);
-    expect(getProgress(state).filled).toBe(0);
-    expect(hasProgress(state)).toBe(true);
-
-    state = gameReducer(state, { type: 'ERASE' });
+    const before = state;
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
+    expect(state).toBe(before);
     expect(state.board[2]).toBe(0);
-    expect(state.mistakes).toBe(1);
+
+    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    const notesBefore = state;
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
+    expect(state).toBe(notesBefore);
+    expect(state.notes[2]).toBe(0);
+  });
+
+  it('places the selected digit, clears the same digit, and replaces another digit', () => {
+    let state = ready();
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 4 });
+    expect(state.selectedDigit).toBe(4);
+
+    // Cell 2 must be 4.
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
+    expect(state.board[2]).toBe(4);
+    expect(state.mistakes).toBe(0);
+    expect(state.lastEvent?.type).toBe('place');
+    expect(state.history).toHaveLength(1);
+    expect(getProgress(state).filled).toBe(1);
+
+    // Tapping the cell again with the same digit clears it.
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
+    expect(state.board[2]).toBe(0);
+    expect(state.notes[2]).toBe(0);
     expect(state.lastEvent?.type).toBe('erase');
+    expect(state.lastEvent?.cell).toBe(2);
+    expect(state.history).toHaveLength(2);
+    expect(state.mistakes).toBe(0);
 
     state = gameReducer(state, { type: 'UNDO' });
-    expect(state.board[2]).toBe(1);
-    expect(state.lastEvent?.type).toBe('undo');
-
+    expect(state.board[2]).toBe(4);
     state = gameReducer(state, { type: 'REDO' });
     expect(state.board[2]).toBe(0);
     expect(state.future).toHaveLength(0);
 
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 4 });
+    // A wrong digit counts a mistake; a different digit replaces it.
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 1 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
+    expect(state.board[2]).toBe(1);
+    expect(state.mistakes).toBe(1);
+    expect(state.lastEvent?.type).toBe('error');
+    expect(hasProgress(state)).toBe(true);
+
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 4 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
     expect(state.board[2]).toBe(4);
     expect(state.mistakes).toBe(1);
     expect(state.lastEvent?.type).toBe('place');
-    expect(getProgress(state).filled).toBe(1);
   });
 
-  it('supports pencil notes and removes peer notes when a digit is placed', () => {
+  it('toggles digit selection and leaves eraser mode when a digit is chosen', () => {
     let state = ready();
-    state = gameReducer(state, { type: 'SELECT_CELL', index: 4 });
-    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
-    expect(state.notesMode).toBe(true);
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 3 });
+    expect(state.selectedDigit).toBe(3);
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 3 });
+    expect(state.selectedDigit).toBeNull();
 
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 1 });
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 2 });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 6 });
+    state = gameReducer(state, { type: 'TOGGLE_ERASER' });
+    expect(state.tool).toBe('erase');
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 7 });
+    expect(state.tool).toBe('number');
+    expect(state.selectedDigit).toBe(7);
+    expect(gameReducer(state, { type: 'SELECT_DIGIT', digit: null }).selectedDigit).toBeNull();
+  });
+
+  it('toggles pencil notes and removes peer notes when a digit is placed', () => {
+    let state = ready();
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 1 });
+    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    expect(state.tool).toBe('notes');
+
+    state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 2 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
     expect(state.notes[4]).toBe((1 << 0) | (1 << 1));
     expect(state.board[4]).toBe(0);
     expect(state.lastEvent?.type).toBe('note');
 
-    // Toggle candidate 1 off again.
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 1 });
-    expect(state.notes[4]).toBe(1 << 1);
+    // Tap again with the same selected digit to remove that note.
+    state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
+    expect(state.notes[4]).toBe(1 << 0);
+    expect(state.lastEvent?.type).toBe('erase');
     expect(state.history).toHaveLength(3);
 
-    // Put a matching note on a peer (cell 6, also empty) and then place the real digit.
-    state = gameReducer(state, { type: 'SELECT_CELL', index: 6 });
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 7 });
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 8 });
+    // Put matching notes on a peer (cell 6, also empty) and then place the real digit.
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 7 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 6 });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 8 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 6 });
     expect(state.notes[6]).toBe((1 << 6) | (1 << 7));
 
-    state = gameReducer(state, { type: 'SELECT_CELL', index: 4 });
     state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    expect(state.tool).toBe('number');
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 7 });
     // Cell 4 must be 7.
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 7 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
     expect(state.board[4]).toBe(7);
     expect(state.notes[4]).toBe(0);
     expect(state.notes[6]).toBe(1 << 7);
@@ -180,49 +227,80 @@ describe('game reducer', () => {
 
     state = gameReducer(state, { type: 'UNDO' });
     expect(state.board[4]).toBe(0);
-    expect(state.notes[4]).toBe(1 << 1);
+    expect(state.notes[4]).toBe(1 << 0);
     expect(state.notes[6]).toBe((1 << 6) | (1 << 7));
   });
 
-  it('clears an editable cell when the same digit is pressed again', () => {
+  it('turns a filled editable cell into a note in pencil mode', () => {
     let state = ready();
-    state = gameReducer(state, { type: 'SELECT_CELL', index: 2 });
-    // Cell 2 must be 4. Entering 4 places it, pressing 4 again clears it.
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 4 });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 4 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
     expect(state.board[2]).toBe(4);
-    const historyAfterPlace = state.history.length;
 
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 4 });
+    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 5 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
+    expect(state.board[2]).toBe(0);
+    expect(state.notes[2]).toBe(1 << 4);
+    expect(state.lastEvent?.type).toBe('note');
+  });
+
+  it('erases values and notes in eraser mode, idempotently and without touching fixed cells', () => {
+    let state = ready();
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 4 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
+    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 2 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
+    expect(state.board[2]).toBe(4);
+    expect(state.notes[4]).toBe(1 << 1);
+
+    state = gameReducer(state, { type: 'TOGGLE_ERASER' });
+    expect(state.tool).toBe('erase');
+    // Eraser works even without a selected number.
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: null });
+    expect(state.selectedDigit).toBeNull();
+    const historyBefore = state.history.length;
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
     expect(state.board[2]).toBe(0);
     expect(state.notes[2]).toBe(0);
     expect(state.lastEvent?.type).toBe('erase');
-    expect(state.lastEvent?.cell).toBe(2);
-    expect(state.history).toHaveLength(historyAfterPlace + 1);
-    expect(state.mistakes).toBe(0);
+    expect(state.history).toHaveLength(historyBefore + 1);
 
-    // Undo restores the placed digit, redo clears it again.
-    state = gameReducer(state, { type: 'UNDO' });
-    expect(state.board[2]).toBe(4);
-    state = gameReducer(state, { type: 'REDO' });
-    expect(state.board[2]).toBe(0);
+    // Tapping the empty cell again changes nothing and adds no history.
+    const afterFirstErase = state;
+    state = gameReducer(state, { type: 'TAP_CELL', index: 2 });
+    expect(state).toBe(afterFirstErase);
+    expect(state.history).toHaveLength(historyBefore + 1);
 
-    // A different digit still replaces the placed value normally.
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 4 });
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 5 });
-    expect(state.board[2]).toBe(5);
+    state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
+    expect(state.board[4]).toBe(0);
+    expect(state.notes[4]).toBe(0);
+
+    const beforeFixed = state;
+    state = gameReducer(state, { type: 'TAP_CELL', index: 0 });
+    expect(state).toBe(beforeFixed);
+    expect(state.board[0]).toBe(SOLUTION[0]);
+    expect(state.history).toHaveLength(historyBefore + 2);
   });
 
-  it('never clears or edits given cells, even with the same digit', () => {
+  it('never edits given cells in number, pencil, or eraser mode', () => {
     let state = ready();
-    state = gameReducer(state, { type: 'SELECT_CELL', index: 0 });
-
-    // Pressing the given cell's own digit must not clear it.
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: SOLUTION[0] });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: SOLUTION[0] });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 0 });
     expect(state.board[0]).toBe(SOLUTION[0]);
-    expect(state.history).toHaveLength(0);
 
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 9 });
-    state = gameReducer(state, { type: 'ERASE' });
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 9 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 0 });
+    expect(state.board[0]).toBe(SOLUTION[0]);
+
+    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 0 });
+    expect(state.board[0]).toBe(SOLUTION[0]);
+    expect(state.notes[0]).toBe(0);
+
+    state = gameReducer(state, { type: 'TOGGLE_ERASER' });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 0 });
     expect(state.board[0]).toBe(SOLUTION[0]);
     expect(state.history).toHaveLength(0);
   });
@@ -231,7 +309,6 @@ describe('game reducer', () => {
     const almostDone = SOLUTION.slice();
     almostDone[80] = 0;
     let state = ready(almostDone);
-    expect(state.selected).toBe(80);
     expect(getRemainingDigits(state)[9]).toBe(1);
 
     state = gameReducer(state, { type: 'HINT' });
@@ -243,21 +320,21 @@ describe('game reducer', () => {
     expect(getRemainingDigits(state).slice(1)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
     expect(hasProgress(state)).toBe(false);
 
-    const afterWin = gameReducer(state, { type: 'INPUT_DIGIT', digit: 1 });
+    const afterWin = gameReducer(state, { type: 'TAP_CELL', index: 80 });
     expect(afterWin).toBe(state);
+    expect(gameReducer(state, { type: 'SELECT_DIGIT', digit: 1 })).toBe(state);
     expect(gameReducer(state, { type: 'HINT' })).toBe(state);
   });
 
-  it('picks the best empty cell when the selected cell is already correct', () => {
+  it('picks the best empty cell for a hint', () => {
     let state = ready();
-    state = gameReducer(state, { type: 'SELECT_CELL', index: 0 });
     state = gameReducer(state, { type: 'HINT' });
     expect(state.hintsUsed).toBe(1);
-    expect(state.selected).not.toBeNull();
-    if (state.selected !== null) {
-      expect(state.puzzle[state.selected]).toBe(0);
-      expect(state.board[state.selected]).toBe(state.solution[state.selected]);
-      expect(state.lastEvent?.cell).toBe(state.selected);
+    expect(state.lastEvent?.cell).not.toBeNull();
+    if (state.lastEvent?.cell !== null && state.lastEvent?.cell !== undefined) {
+      const cell = state.lastEvent.cell;
+      expect(state.puzzle[cell]).toBe(0);
+      expect(state.board[cell]).toBe(state.solution[cell]);
     }
   });
 
@@ -265,21 +342,21 @@ describe('game reducer', () => {
     let state = ready();
     state = gameReducer(state, { type: 'TICK', deltaMs: 500 });
     expect(state.elapsedMs).toBe(500);
-    state = gameReducer(state, { type: 'SELECT_CELL', index: 4 });
-    expect(state.selected).toBe(4);
+    state = gameReducer(state, { type: 'SELECT_DIGIT', digit: 9 });
+    expect(state.selectedDigit).toBe(9);
     state = gameReducer(state, { type: 'PAUSE' });
     expect(state.status).toBe('paused');
     state = gameReducer(state, { type: 'TICK', deltaMs: 500 });
     expect(state.elapsedMs).toBe(500);
-    state = gameReducer(state, { type: 'INPUT_DIGIT', digit: 9 });
+    state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
     expect(state.board[4]).toBe(0);
+    state = gameReducer(state, { type: 'TOGGLE_NOTES' });
+    expect(state.tool).toBe('number');
     state = gameReducer(state, { type: 'RESUME' });
     state = gameReducer(state, { type: 'TICK', deltaMs: 300 });
     expect(state.elapsedMs).toBe(800);
-    state = gameReducer(state, { type: 'MOVE_SELECTION', dRow: 1, dCol: 0 });
-    expect(state.selected).toBe(13);
-    state = gameReducer(state, { type: 'MOVE_SELECTION', dRow: 0, dCol: 1 });
-    expect(state.selected).toBe(14);
+    state = gameReducer(state, { type: 'TAP_CELL', index: 4 });
+    expect(state.board[4]).toBe(9);
   });
 
   it('reports duplicate digits as conflicts', () => {

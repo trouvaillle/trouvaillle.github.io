@@ -127,8 +127,8 @@ export default function App() {
     state.solution,
     state.board,
     state.notes,
-    state.selected,
-    state.notesMode,
+    state.selectedDigit,
+    state.tool,
     state.mistakes,
     state.hintsUsed,
     state.status,
@@ -202,35 +202,43 @@ export default function App() {
     vibrate([40, 50, 90]);
   }, [state.status, state.gameId, state.difficulty, state.elapsedMs, state.mistakes, state.hintsUsed]);
 
-  const handleInputDigit = useCallback(
+  const handleSelectDigit = useCallback(
     (digit: number) => {
-      const current = stateRef.current;
-      if (current.status !== 'playing' || current.selected === null) return;
-      if (current.puzzle[current.selected] !== 0) return;
-
-      if (current.notesMode) {
-        play('note');
-      } else if (current.board[current.selected] === digit) {
-        play('erase');
-      } else {
-        const wrong = digit !== current.solution[current.selected];
-        play(wrong ? 'error' : 'place');
-        if (wrong) vibrate(25);
-      }
-      dispatch({ type: 'INPUT_DIGIT', digit });
+      if (stateRef.current.status !== 'playing') return;
+      play('tap');
+      dispatch({ type: 'SELECT_DIGIT', digit });
     },
     [play],
   );
 
-  const handleErase = useCallback(() => {
-    const current = stateRef.current;
-    if (current.status !== 'playing' || current.selected === null) return;
-    const cell = current.selected;
-    if (current.puzzle[cell] !== 0) return;
-    if (current.board[cell] === 0 && current.notes[cell] === 0) return;
-    play('erase');
-    dispatch({ type: 'ERASE' });
-  }, [play]);
+  const handleCellTap = useCallback(
+    (index: number) => {
+      const current = stateRef.current;
+      if (current.status !== 'playing') return;
+      if (current.puzzle[index] !== 0) return;
+
+      if (current.tool === 'erase') {
+        if (current.board[index] === 0 && current.notes[index] === 0) return;
+        play('erase');
+      } else {
+        const digit = current.selectedDigit;
+        if (digit === null) return;
+        const bit = 1 << (digit - 1);
+        if (current.tool === 'notes') {
+          const hasNote = current.board[index] === 0 && (current.notes[index] & bit) !== 0;
+          play(hasNote ? 'erase' : 'note');
+        } else if (current.board[index] === digit) {
+          play('erase');
+        } else {
+          const wrong = digit !== current.solution[index];
+          play(wrong ? 'error' : 'place');
+          if (wrong) vibrate(25);
+        }
+      }
+      dispatch({ type: 'TAP_CELL', index });
+    },
+    [play],
+  );
 
   const handleUndo = useCallback(() => {
     const current = stateRef.current;
@@ -252,6 +260,12 @@ export default function App() {
     dispatch({ type: 'TOGGLE_NOTES' });
   }, [play]);
 
+  const handleToggleEraser = useCallback(() => {
+    if (stateRef.current.status !== 'playing') return;
+    play('tap');
+    dispatch({ type: 'TOGGLE_ERASER' });
+  }, [play]);
+
   const handleHint = useCallback(() => {
     if (stateRef.current.status !== 'playing') return;
     play('hint');
@@ -267,10 +281,6 @@ export default function App() {
 
   const handleResume = useCallback(() => {
     dispatch({ type: 'RESUME' });
-  }, []);
-
-  const handleSelectCell = useCallback((index: number) => {
-    dispatch({ type: 'SELECT_CELL', index });
   }, []);
 
   const handleNewGame = useCallback(() => {
@@ -362,32 +372,12 @@ export default function App() {
 
       if (/^[1-9]$/.test(key)) {
         event.preventDefault();
-        handleInputDigit(Number(key));
+        handleSelectDigit(Number(key));
         return;
       }
       if (key === 'Backspace' || key === 'Delete' || key === '0') {
         event.preventDefault();
-        handleErase();
-        return;
-      }
-      if (key === 'ArrowUp') {
-        event.preventDefault();
-        dispatch({ type: 'MOVE_SELECTION', dRow: -1, dCol: 0 });
-        return;
-      }
-      if (key === 'ArrowDown') {
-        event.preventDefault();
-        dispatch({ type: 'MOVE_SELECTION', dRow: 1, dCol: 0 });
-        return;
-      }
-      if (key === 'ArrowLeft') {
-        event.preventDefault();
-        dispatch({ type: 'MOVE_SELECTION', dRow: 0, dCol: -1 });
-        return;
-      }
-      if (key === 'ArrowRight') {
-        event.preventDefault();
-        dispatch({ type: 'MOVE_SELECTION', dRow: 0, dCol: 1 });
+        handleToggleEraser();
         return;
       }
 
@@ -408,17 +398,28 @@ export default function App() {
       } else if (lower === 'h') {
         event.preventDefault();
         handleHint();
+      } else if (lower === 'e') {
+        event.preventDefault();
+        handleToggleEraser();
       } else if (lower === 'p') {
         event.preventDefault();
         handlePauseToggle();
       } else if (key === 'Escape') {
-        dispatch({ type: 'SELECT_CELL', index: null });
+        dispatch({ type: 'SELECT_DIGIT', digit: null });
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleErase, handleHint, handleInputDigit, handlePauseToggle, handleRedo, handleToggleNotes, handleUndo]);
+  }, [
+    handleHint,
+    handlePauseToggle,
+    handleRedo,
+    handleSelectDigit,
+    handleToggleEraser,
+    handleToggleNotes,
+    handleUndo,
+  ]);
 
   const conflicts = useMemo(() => findConflicts(state.board), [state.board]);
   const progress = useMemo(() => getProgress(state), [state.puzzle, state.board, state.solution]);
@@ -427,11 +428,6 @@ export default function App() {
   const playing = state.status === 'playing';
   const canUndo = playing && state.history.length > 0;
   const canRedo = playing && state.future.length > 0;
-  const canErase =
-    playing &&
-    state.selected !== null &&
-    state.puzzle[state.selected] === 0 &&
-    ((state.board[state.selected] ?? 0) !== 0 || (state.notes[state.selected] ?? 0) !== 0);
   const canHint = playing;
 
   const difficultyStats = stats[state.difficulty];
@@ -483,28 +479,28 @@ export default function App() {
               solution={state.solution}
               board={state.board}
               notes={state.notes}
-              selected={state.selected}
+              selectedDigit={state.selectedDigit}
               conflicts={conflicts}
               lastEvent={state.lastEvent}
               status={state.status}
               progress={progress}
               errorMessage={state.error}
-              onSelect={handleSelectCell}
+              onCellTap={handleCellTap}
               onResume={handleResume}
               onRetry={handleRetry}
             />
 
             <ControlPanel
-              notesMode={state.notesMode}
+              selectedDigit={state.selectedDigit}
+              tool={state.tool}
               disabled={!playing}
               remaining={remaining}
               canUndo={canUndo}
               canRedo={canRedo}
-              canErase={canErase}
               canHint={canHint}
-              onInputDigit={handleInputDigit}
+              onSelectDigit={handleSelectDigit}
               onToggleNotes={handleToggleNotes}
-              onErase={handleErase}
+              onToggleEraser={handleToggleEraser}
               onUndo={handleUndo}
               onRedo={handleRedo}
               onHint={handleHint}

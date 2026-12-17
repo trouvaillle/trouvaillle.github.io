@@ -1,23 +1,30 @@
 import { Eraser, Hash, Lightbulb, Pencil, Redo2, Undo2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import type { Tool } from '../game/reducer';
 
 interface ControlPanelProps {
-  notesMode: boolean;
+  selectedDigit: number | null;
+  tool: Tool;
   disabled: boolean;
   remaining: number[];
   canUndo: boolean;
   canRedo: boolean;
-  canErase: boolean;
   canHint: boolean;
-  onInputDigit: (digit: number) => void;
+  onSelectDigit: (digit: number) => void;
   onToggleNotes: () => void;
-  onErase: () => void;
+  onToggleEraser: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onHint: () => void;
 }
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+const TOOL_COPY: Record<Tool, { title: string; text: string; icon: LucideIcon }> = {
+  number: { title: '숫자 모드', text: '숫자를 고르고 칸을 눌러 입력해요', icon: Hash },
+  notes: { title: '연필 모드', text: '숫자를 고르고 칸에 후보를 메모해요', icon: Pencil },
+  erase: { title: '지우개 모드', text: '칸을 눌러 숫자와 메모를 지워요', icon: Eraser },
+};
 
 interface ActionProps {
   label: string;
@@ -56,44 +63,61 @@ function ActionButton({
 }
 
 export function ControlPanel({
-  notesMode,
+  selectedDigit,
+  tool,
   disabled,
   remaining,
   canUndo,
   canRedo,
-  canErase,
   canHint,
-  onInputDigit,
+  onSelectDigit,
   onToggleNotes,
-  onErase,
+  onToggleEraser,
   onUndo,
   onRedo,
   onHint,
 }: ControlPanelProps) {
+  const copy = TOOL_COPY[tool];
+  const ToolIcon = copy.icon;
+
   return (
     <aside className="control-panel glass" aria-label="숫자와 도구">
-      <div className={`mode-banner${notesMode ? ' mode-banner--notes' : ''}`} aria-live="polite">
+      <div
+        className={`mode-banner${tool === 'notes' ? ' mode-banner--notes' : ''}${
+          tool === 'erase' ? ' mode-banner--erase' : ''
+        }`}
+        aria-live="polite"
+      >
         <span className="mode-banner__icon" aria-hidden="true">
-          {notesMode ? <Pencil size={15} /> : <Hash size={16} />}
+          <ToolIcon size={15} />
         </span>
         <div className="mode-banner__text">
-          <strong>{notesMode ? '연필 모드' : '숫자 모드'}</strong>
-          <span>{notesMode ? '후보 숫자를 메모해요' : '칸에 숫자를 채워요'}</span>
+          <strong>{copy.title}</strong>
+          <span>
+            {selectedDigit !== null && tool !== 'erase' ? `${selectedDigit} 선택 · ` : ''}
+            {copy.text}
+          </span>
         </div>
       </div>
 
-      <div className={`numpad${notesMode ? ' numpad--notes' : ''}`} role="group" aria-label="숫자 입력">
+      <div className={`numpad${tool === 'notes' ? ' numpad--notes' : ''}`} role="group" aria-label="숫자 선택">
         {DIGITS.map((digit) => {
           const left = remaining[digit] ?? 0;
           const exhausted = left === 0;
+          const selected = selectedDigit === digit;
           return (
             <button
               key={digit}
               type="button"
-              className="numpad__key"
-              onClick={() => onInputDigit(digit)}
-              disabled={disabled || exhausted}
-              aria-label={`${digit} ${notesMode ? '메모' : '입력'}${exhausted ? ', 모두 사용함' : `, ${left}개 남음`}`}
+              className={`numpad__key${selected ? ' numpad__key--selected' : ''}${
+                exhausted ? ' numpad__key--exhausted' : ''
+              }`}
+              onClick={() => onSelectDigit(digit)}
+              disabled={disabled}
+              aria-pressed={selected}
+              aria-label={`${digit} 숫자 선택${selected ? ', 선택됨' : ''}${
+                exhausted ? ', 모두 사용함' : `, ${left}개 남음`
+              }`}
             >
               <span className="numpad__digit">{digit}</span>
               <span className="numpad__left" aria-hidden="true">
@@ -121,10 +145,12 @@ export function ControlPanel({
         />
         <ActionButton
           label="지우개"
-          title="지우기 (Backspace)"
+          title="지우개 모드 (E)"
           icon={Eraser}
-          onClick={onErase}
-          disabled={!canErase}
+          onClick={onToggleEraser}
+          disabled={disabled}
+          active={tool === 'erase'}
+          pressed={tool === 'erase'}
         />
         <ActionButton
           label="연필"
@@ -132,8 +158,8 @@ export function ControlPanel({
           icon={Pencil}
           onClick={onToggleNotes}
           disabled={disabled}
-          active={notesMode}
-          pressed={notesMode}
+          active={tool === 'notes'}
+          pressed={tool === 'notes'}
         />
         <ActionButton
           label="힌트"

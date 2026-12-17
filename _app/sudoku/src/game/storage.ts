@@ -1,4 +1,11 @@
-import { HISTORY_LIMIT, type GameState, type InputEvent, type InputEventType, type Snapshot } from './reducer';
+import {
+  HISTORY_LIMIT,
+  type GameState,
+  type InputEvent,
+  type InputEventType,
+  type Snapshot,
+  type Tool,
+} from './reducer';
 import { countSolutions, isSolvedGrid } from './solver';
 import { DIFFICULTIES, isDifficulty, type Difficulty } from './types';
 
@@ -30,8 +37,8 @@ interface SavedGame {
   solution: number[];
   board: number[];
   notes: number[];
-  selected: number | null;
-  notesMode: boolean;
+  selectedDigit: number | null;
+  tool: Tool;
   mistakes: number;
   hintsUsed: number;
   elapsedMs: number;
@@ -213,8 +220,8 @@ export function saveGame(state: GameState): void {
     solution: state.solution,
     board: state.board,
     notes: state.notes,
-    selected: state.selected,
-    notesMode: state.notesMode,
+    selectedDigit: state.selectedDigit,
+    tool: state.tool,
     mistakes: state.mistakes,
     hintsUsed: state.hintsUsed,
     elapsedMs: Math.round(state.elapsedMs),
@@ -264,12 +271,16 @@ export function loadGame(): GameState | null {
     }
     if (completed) return null;
 
-    const selected =
-      data.selected === null
-        ? null
-        : isInt(data.selected) && data.selected >= 0 && data.selected <= 80
-          ? data.selected
-          : null;
+    const selectedDigit =
+      isInt(data.selectedDigit) && data.selectedDigit >= 1 && data.selectedDigit <= 9
+        ? data.selectedDigit
+        : null;
+    const tool: Tool =
+      data.tool === 'notes' || data.tool === 'erase' || data.tool === 'number'
+        ? data.tool
+        : data.notesMode === true
+          ? 'notes'
+          : 'number';
 
     const elapsedMs =
       typeof data.elapsedMs === 'number' && Number.isFinite(data.elapsedMs) && data.elapsedMs >= 0
@@ -283,8 +294,8 @@ export function loadGame(): GameState | null {
       solution: solution.slice(),
       board: board.slice(),
       notes: cleanNotes,
-      selected,
-      notesMode: data.notesMode === true,
+      selectedDigit,
+      tool,
       mistakes: isInt(data.mistakes) && data.mistakes >= 0 ? data.mistakes : 0,
       hintsUsed: isInt(data.hintsUsed) && data.hintsUsed >= 0 ? data.hintsUsed : 0,
       elapsedMs,

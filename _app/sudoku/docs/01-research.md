@@ -39,7 +39,7 @@
 
 ### 2.3 힌트와 실수 처리
 
-- 힌트는 현재 보드에서 후보가 가장 적은 칸(또는 사용자가 고른 칸)에 정답을 채운다.
+- 힌트는 현재 보드에서 후보가 가장 적은 칸에 정답을 채운다.
 - 오답은 정답과 비교해 표시하고 실수 횟수를 올린다. 오답도 보드에 남으며 지우개/덮어쓰기/실행 취소로 고칠 수 있다.
 - 힌트 사용 횟수는 따로 센다.
 
@@ -69,8 +69,8 @@
 - 100% 화면: `html, body, #root`에 `width/height: 100%`, 앱은 `100dvh`(fallback `100vh`)와 `overflow: hidden`. `env(safe-area-inset-*)`를 패딩에 반영한다. 모바일 브라우저 툴바 변화에 대응하도록 `dvh`를 쓴다.
 - 확대/축소 금지(명시 요구): viewport meta의 `maximum-scale=1, user-scalable=no`, `touch-action: none`, `gesturestart`/멀티터치/`Ctrl+휠`/`Ctrl + +/-` 차단을 함께 적용한다. 접근성상 확대를 막는 것은 일반적으로 권장되지 않으므로, 이 제약은 요구사항에 따른 의도적 트레이드오프로 문서화한다.
 - 모바일 우선: 한 화면에 헤더 · 상태바 · 보드 · 조작부가 모두 들어오게 하고, 화면 높이가 부족하면 보드가 컨테이너 크기에 맞춰 줄어든다. 가로 모드의 낮은 화면은 별도 컴팩트 레이아웃을 쓴다.
-- 키보드: 숫자 1–9, Backspace/Delete/0 지우기, 방향키 이동, N 연필, H 힌트, Ctrl+Z / Ctrl+Shift+Z(또는 Ctrl+Y) 실행 취소/다시 실행, P 일시정지, Esc 닫기/선택 해제.
-- ARIA: 보드는 `role="grid"`, 칸은 `role="gridcell"` + `aria-selected` + 읽기용 라벨. 모든 아이콘 버튼은 `aria-label`을 갖고, 모달은 `role="dialog"` + `aria-modal` + 포커스 트랩 + Esc 닫기를 지원한다.
+- 키보드: 숫자 1–9(숫자 선택, 다시 누르면 해제), E/Backspace/Delete/0 지우개 모드, N 연필 모드, H 힌트, Ctrl+Z / Ctrl+Shift+Z(또는 Ctrl+Y) 실행 취소/다시 실행, P 일시정지, Esc 닫기/숫자 선택 해제.
+- ARIA: 보드는 `role="grid"`, 칸은 `role="gridcell"` + 읽기용 라벨, 숫자 키는 `aria-pressed`로 선택 상태를 알린다. 모든 아이콘 버튼은 `aria-label`을 갖고, 모달은 `role="dialog"` + `aria-modal` + 포커스 트랩 + Esc 닫기를 지원한다.
 - 모바일 터치 목표는 최소 40px 이상으로 잡는다.
 - 자동 저장: 보드, 메모, 난이도, 실수/힌트 횟수, 경과 시간, 실행 취소 기록, 통계, 사운드 설정을 localStorage에 저장한다. 손상된 데이터는 무시하고 새 퍼즐을 만든다.
 

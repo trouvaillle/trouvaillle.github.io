@@ -1,4 +1,4 @@
-import { CircleHelp, Eraser, Keyboard, Lightbulb, Pencil, Save, Target, Undo2, X } from 'lucide-react';
+import { CircleHelp, Eraser, Hash, Keyboard, Lightbulb, Pencil, Save, Target, Undo2, X } from 'lucide-react';
 import { Modal } from './Modal';
 
 interface HelpModalProps {
@@ -36,9 +36,21 @@ export function HelpModal({ onClose }: HelpModalProps) {
         <section className="help-section">
           <h3>
             <Pencil size={16} />
-            연필과 지우개
+            숫자 · 연필 · 지우개
           </h3>
           <ul className="help-list">
+            <li>
+              <span className="help-list__icon">
+                <Hash size={15} />
+              </span>
+              <div>
+                <strong>숫자 모드</strong>
+                <p>
+                  하단에서 숫자를 고르면 보드의 같은 숫자가 빛나요. 편집 가능한 칸을 누르면 그 숫자가 들어가고,
+                  같은 숫자를 다시 누르면 지워져요. 숫자를 고르지 않으면 칸을 눌러도 바뀌지 않아요.
+                </p>
+              </div>
+            </li>
             <li>
               <span className="help-list__icon">
                 <Pencil size={15} />
@@ -46,8 +58,8 @@ export function HelpModal({ onClose }: HelpModalProps) {
               <div>
                 <strong>연필 모드</strong>
                 <p>
-                  숫자 패드가 메모 모드로 바뀌어요. 칸 안에 후보 숫자를 3×3으로 적고, 같은 숫자를 다시 누르면
-                  지워져요.
+                  숫자를 고른 뒤 칸을 누르면 3×3 후보 메모가 작게 적혀요. 같은 숫자로 그 칸을 다시 누르면
+                  메모가 지워져요.
                 </p>
               </div>
             </li>
@@ -56,8 +68,8 @@ export function HelpModal({ onClose }: HelpModalProps) {
                 <Eraser size={15} />
               </span>
               <div>
-                <strong>지우개</strong>
-                <p>선택한 칸의 숫자와 메모를 모두 지워요. 고정 숫자는 지울 수 없어요.</p>
+                <strong>지우개 모드</strong>
+                <p>편집 가능한 칸을 누르면 숫자와 메모를 모두 지워요. 고정 숫자는 지울 수 없어요.</p>
               </div>
             </li>
             <li>
@@ -91,16 +103,7 @@ export function HelpModal({ onClose }: HelpModalProps) {
               <dt>
                 <kbd>1</kbd>–<kbd>9</kbd>
               </dt>
-              <dd>숫자 입력</dd>
-            </div>
-            <div>
-              <dt>
-                <kbd>←</kbd>
-                <kbd>↑</kbd>
-                <kbd>↓</kbd>
-                <kbd>→</kbd>
-              </dt>
-              <dd>칸 이동</dd>
+              <dd>숫자 선택(다시 누르면 해제)</dd>
             </div>
             <div>
               <dt>
@@ -110,15 +113,15 @@ export function HelpModal({ onClose }: HelpModalProps) {
             </div>
             <div>
               <dt>
-                <kbd>H</kbd>
+                <kbd>E</kbd> / <kbd>Backspace</kbd>
               </dt>
-              <dd>힌트</dd>
+              <dd>지우개 모드</dd>
             </div>
             <div>
               <dt>
-                <kbd>Backspace</kbd>
+                <kbd>H</kbd>
               </dt>
-              <dd>지우기</dd>
+              <dd>힌트</dd>
             </div>
             <div>
               <dt>

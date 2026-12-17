@@ -5,6 +5,8 @@ export type GameStatus = 'loading' | 'playing' | 'paused' | 'won' | 'error';
 
 export type InputEventType = 'place' | 'note' | 'error' | 'erase' | 'hint' | 'undo' | 'redo' | 'new';
 
+export type Tool = 'number' | 'notes' | 'erase';
+
 export interface Snapshot {
   board: number[];
   notes: number[];
@@ -25,8 +27,8 @@ export interface GameState {
   solution: number[];
   board: number[];
   notes: number[];
-  selected: number | null;
-  notesMode: boolean;
+  selectedDigit: number | null;
+  tool: Tool;
   mistakes: number;
   hintsUsed: number;
   elapsedMs: number;
@@ -41,14 +43,13 @@ export type GameAction =
   | { type: 'START_LOADING'; difficulty: Difficulty }
   | { type: 'GAME_READY'; puzzle: Puzzle; gameId: string }
   | { type: 'GAME_ERROR'; message: string }
-  | { type: 'SELECT_CELL'; index: number | null }
-  | { type: 'MOVE_SELECTION'; dRow: -1 | 0 | 1; dCol: -1 | 0 | 1 }
-  | { type: 'INPUT_DIGIT'; digit: number }
-  | { type: 'ERASE' }
+  | { type: 'SELECT_DIGIT'; digit: number | null }
+  | { type: 'TAP_CELL'; index: number }
   | { type: 'UNDO' }
   | { type: 'REDO' }
   | { type: 'HINT' }
   | { type: 'TOGGLE_NOTES' }
+  | { type: 'TOGGLE_ERASER' }
   | { type: 'TOGGLE_PAUSE' }
   | { type: 'PAUSE' }
   | { type: 'RESUME' }
@@ -68,8 +69,8 @@ export function createInitialState(difficulty: Difficulty = DEFAULT_DIFFICULTY):
     solution: emptyBoard(),
     board: emptyBoard(),
     notes: emptyBoard(),
-    selected: null,
-    notesMode: false,
+    selectedDigit: null,
+    tool: 'number',
     mistakes: 0,
     hintsUsed: 0,
     elapsedMs: 0,
@@ -104,26 +105,21 @@ function nextEvent(state: GameState, type: InputEventType, cell: number | null =
 
 /** Computes a hint cell and digit using only the player's correct progress. */
 export function findHint(state: GameState): { cell: number; digit: number } | null {
-  const { selected, puzzle, board, solution } = state;
+  const { puzzle, board, solution } = state;
+  const cleanBoard = puzzle.map((value, index) => {
+    if (value !== 0) return value;
+    return board[index] === solution[index] ? solution[index] : 0;
+  });
+  const candidates = getCandidateMasks(cleanBoard);
   let target: number | null = null;
-
-  if (selected !== null && puzzle[selected] === 0 && board[selected] !== solution[selected]) {
-    target = selected;
-  } else {
-    const cleanBoard = puzzle.map((value, index) => {
-      if (value !== 0) return value;
-      return board[index] === solution[index] ? solution[index] : 0;
-    });
-    const candidates = getCandidateMasks(cleanBoard);
-    let bestCount = 10;
-    for (let index = 0; index < 81; index += 1) {
-      if (board[index] === solution[index]) continue;
-      const count = POPCOUNT[candidates[index]];
-      if (count < bestCount) {
-        bestCount = count;
-        target = index;
-        if (count <= 1) break;
-      }
+  let bestCount = 10;
+  for (let index = 0; index < 81; index += 1) {
+    if (board[index] === solution[index]) continue;
+    const count = POPCOUNT[candidates[index]];
+    if (count < bestCount) {
+      bestCount = count;
+      target = index;
+      if (count <= 1) break;
     }
   }
 
@@ -148,7 +144,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'GAME_READY': {
       const { puzzle } = action;
-      const firstEmpty = puzzle.puzzle.findIndex((value) => value === 0);
       return {
         gameId: action.gameId,
         difficulty: puzzle.difficulty,
@@ -156,15 +151,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         solution: puzzle.solution.slice(),
         board: puzzle.puzzle.slice(),
         notes: emptyBoard(),
-        selected: firstEmpty === -1 ? null : firstEmpty,
-        notesMode: false,
+        selectedDigit: null,
+        tool: 'number',
         mistakes: 0,
         hintsUsed: 0,
         elapsedMs: 0,
         status: 'playing',
         history: [],
         future: [],
-        lastEvent: { type: 'new', cell: firstEmpty === -1 ? null : firstEmpty, seq: 1 },
+        lastEvent: { type: 'new', cell: null, seq: 1 },
         error: null,
       };
     }
@@ -180,58 +175,32 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
-    case 'SELECT_CELL': {
-      if (state.status !== 'playing' && state.status !== 'won') return state;
-      if (action.index !== null && (action.index < 0 || action.index > 80)) return state;
-      if (state.selected === action.index) return state;
-      return { ...state, selected: action.index };
-    }
-
-    case 'MOVE_SELECTION': {
-      if (state.status !== 'playing' && state.status !== 'won') return state;
-      if (action.dRow === 0 && action.dCol === 0) return state;
-      if (state.selected === null) {
-        const first = state.puzzle.findIndex((value) => value === 0);
-        return { ...state, selected: first === -1 ? 40 : first };
+    case 'SELECT_DIGIT': {
+      if (state.status !== 'playing') return state;
+      if (action.digit !== null && (!Number.isInteger(action.digit) || action.digit < 1 || action.digit > 9)) {
+        return state;
       }
-      const row = Math.min(8, Math.max(0, Math.floor(state.selected / 9) + action.dRow));
-      const col = Math.min(8, Math.max(0, (state.selected % 9) + action.dCol));
-      return { ...state, selected: row * 9 + col };
+      const nextDigit =
+        action.digit === null || state.selectedDigit === action.digit ? null : action.digit;
+      if (nextDigit === state.selectedDigit && (state.tool !== 'erase' || nextDigit === null)) {
+        return state;
+      }
+      const tool: Tool = nextDigit !== null && state.tool === 'erase' ? 'number' : state.tool;
+      return { ...state, selectedDigit: nextDigit, tool };
     }
 
-    case 'INPUT_DIGIT': {
-      if (state.status !== 'playing' || state.selected === null) return state;
-      const digit = action.digit;
-      if (!Number.isInteger(digit) || digit < 1 || digit > 9) return state;
+    case 'TAP_CELL': {
+      if (state.status !== 'playing') return state;
+      if (!Number.isInteger(action.index) || action.index < 0 || action.index > 80) return state;
 
-      const cell = state.selected;
+      const cell = action.index;
+      // Fixed cells can never be edited, even when a digit or the eraser is active.
       if (state.puzzle[cell] !== 0) return state;
 
-      const bit = 1 << (digit - 1);
       const history = [...state.history, snapshotOf(state)].slice(-HISTORY_LIMIT);
 
-      if (state.notesMode) {
-        const board = state.board.slice();
-        const notes = state.notes.slice();
-        if (board[cell] !== 0) {
-          board[cell] = 0;
-          notes[cell] = bit;
-        } else {
-          notes[cell] ^= bit;
-        }
-        return {
-          ...state,
-          board,
-          notes,
-          history,
-          future: [],
-          lastEvent: nextEvent(state, 'note', cell),
-        };
-      }
-
-      // Pressing the same digit again clears the cell. Given cells were already
-      // rejected above, so fixed cells can never be erased here.
-      if (state.board[cell] === digit) {
+      if (state.tool === 'erase') {
+        if (state.board[cell] === 0 && state.notes[cell] === 0) return state;
         const board = state.board.slice();
         const notes = state.notes.slice();
         board[cell] = 0;
@@ -246,8 +215,62 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         };
       }
 
+      const digit = state.selectedDigit;
+      if (digit === null) return state;
+      const bit = 1 << (digit - 1);
+
+      if (state.tool === 'notes') {
+        const board = state.board.slice();
+        const notes = state.notes.slice();
+        if (board[cell] !== 0) {
+          board[cell] = 0;
+          notes[cell] = bit;
+          return {
+            ...state,
+            board,
+            notes,
+            history,
+            future: [],
+            lastEvent: nextEvent(state, 'note', cell),
+          };
+        }
+        if ((notes[cell] & bit) !== 0) {
+          notes[cell] &= ~bit;
+          return {
+            ...state,
+            board,
+            notes,
+            history,
+            future: [],
+            lastEvent: nextEvent(state, 'erase', cell),
+          };
+        }
+        notes[cell] |= bit;
+        return {
+          ...state,
+          notes,
+          history,
+          future: [],
+          lastEvent: nextEvent(state, 'note', cell),
+        };
+      }
+
+      // Number mode: tapping a cell with the same digit clears it.
       const board = state.board.slice();
       const notes = state.notes.slice();
+      if (board[cell] === digit) {
+        board[cell] = 0;
+        notes[cell] = 0;
+        return {
+          ...state,
+          board,
+          notes,
+          history,
+          future: [],
+          lastEvent: nextEvent(state, 'erase', cell),
+        };
+      }
+
       board[cell] = digit;
       notes[cell] = 0;
       for (const peer of PEERS[cell]) {
@@ -267,26 +290,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         future: [],
         status: won ? 'won' : state.status,
         lastEvent: nextEvent(state, wrong ? 'error' : 'place', cell),
-      };
-    }
-
-    case 'ERASE': {
-      if (state.status !== 'playing' || state.selected === null) return state;
-      const cell = state.selected;
-      if (state.puzzle[cell] !== 0) return state;
-      if (state.board[cell] === 0 && state.notes[cell] === 0) return state;
-
-      const board = state.board.slice();
-      const notes = state.notes.slice();
-      board[cell] = 0;
-      notes[cell] = 0;
-      return {
-        ...state,
-        board,
-        notes,
-        history: [...state.history, snapshotOf(state)].slice(-HISTORY_LIMIT),
-        future: [],
-        lastEvent: nextEvent(state, 'erase', cell),
       };
     }
 
@@ -343,7 +346,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ...state,
         board,
         notes,
-        selected: cell,
         hintsUsed: state.hintsUsed + 1,
         history: [...state.history, snapshotOf(state)].slice(-HISTORY_LIMIT),
         future: [],
@@ -354,7 +356,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'TOGGLE_NOTES': {
       if (state.status !== 'playing') return state;
-      return { ...state, notesMode: !state.notesMode };
+      return { ...state, tool: state.tool === 'notes' ? 'number' : 'notes' };
+    }
+
+    case 'TOGGLE_ERASER': {
+      if (state.status !== 'playing') return state;
+      return { ...state, tool: state.tool === 'erase' ? 'number' : 'erase' };
     }
 
     case 'TOGGLE_PAUSE': {
