@@ -1,0 +1,22 @@
+.app {
+  font-family: system-ui, sans-serif;
+  text-align: center;
+  color: #fff;
+  overflow: hidden;
+}
+.game-canvas {
+  display: block;
+  background: #000;
+}
+.hud {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font-size: 12px;
+  background: rgba(0,0,0,0.7);
+  padding: 4px 6px;
+  border-radius: 3px;
+}
+.state {
+  margin-left: 24px;
+}
