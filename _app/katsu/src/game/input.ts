@@ -24,8 +24,18 @@ const P2_KEYS: Record<string, number> = {
   Shift: 0x20,
 };
 
+export const INPUT_BITS = {
+  up: 0x1,
+  down: 0x2,
+  left: 0x4,
+  right: 0x8,
+  power: 0x10,
+  extra: 0x20,
+} as const;
+
 export class PlayerInput {
   private bits = 0;
+  private virtual = 0;
   private down = new Set<string>();
   private readonly handlerDown = (e: KeyboardEvent): void => this.on(e.key, true);
   private readonly handlerUp = (e: KeyboardEvent): void => this.on(e.key, false);
@@ -35,12 +45,22 @@ export class PlayerInput {
     window.addEventListener('keyup', this.handlerUp);
   }
 
+  setVirtual(bit: number, isDown: boolean): void {
+    if (isDown) this.virtual |= bit;
+    else this.virtual &= ~bit;
+    this.recompute();
+  }
+
+  private recompute(): void {
+    let b = this.virtual;
+    for (const k of this.down) b |= this.map[k];
+    this.bits = b;
+  }
+
   private on(key: string, isDown: boolean): void {
     if (this.map[key] === undefined) return;
     if (isDown) this.down.add(key); else this.down.delete(key);
-    let b = 0;
-    for (const k of this.down) b |= this.map[k];
-    this.bits = b;
+    this.recompute();
   }
 
   read(): PikaInput {

@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { Game } from './game/engine';
 import { AudioPlayer } from './game/audio';
-import { createP1Input, createP2Input } from './game/input';
+import { createP1Input, createP2Input, INPUT_BITS } from './game/input';
 import type { GameSnapshot } from './game/engine';
+
+const TOUCH_BUTTONS = [
+  { label: '◀', bit: INPUT_BITS.left, className: 'touch__left' },
+  { label: '▶', bit: INPUT_BITS.right, className: 'touch__right' },
+  { label: '점프', bit: INPUT_BITS.up, className: 'touch__jump' },
+  { label: '파워', bit: INPUT_BITS.power, className: 'touch__power' },
+  { label: '옵션', bit: INPUT_BITS.extra, className: 'touch__extra' },
+];
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gameRef = useRef<Game | null>(null);
+  const audioRef = useRef<AudioPlayer | null>(null);
   const p1Ref = useRef<ReturnType<typeof createP1Input> | null>(null);
   const p2Ref = useRef<ReturnType<typeof createP2Input> | null>(null);
   const [ready, setReady] = useState(false);
@@ -22,6 +31,7 @@ export default function App() {
         const audio = new AudioPlayer();
         const p1 = createP1Input();
         const p2 = createP2Input();
+        audioRef.current = audio;
         p1Ref.current = p1;
         p2Ref.current = p2;
         const game = new Game(canvas, audio, setSnapshot);
@@ -59,24 +69,52 @@ export default function App() {
   }, [ready]);
 
   useEffect(() => {
-    const g = gameRef.current;
     return () => {
-      if (g) g.stop();
+      gameRef.current?.stop();
+      p1Ref.current?.dispose();
+      p2Ref.current?.dispose();
+      audioRef.current?.dispose();
     };
   }, []);
 
-  if (error) return <div className="app">{error}</div>;
-  if (!ready) return <div className="app">로딩 중...</div>;
+  const setTouch = (bit: number, down: boolean): void => {
+    p1Ref.current?.setVirtual(bit, down);
+  };
 
   return (
     <div className="app">
       <canvas ref={canvasRef} className="game-canvas" />
-      {snapshot && (
+      {!ready && !error && <div className="status">로딩 중...</div>}
+      {error && <div className="status">{error}</div>}
+      {ready && snapshot && (
         <div className="hud">
           <div>
             {snapshot.p1Score} : {snapshot.p2Score}
           </div>
-          <div>{snapshot.state}</div>
+          <div className="state">{snapshot.state}</div>
+        </div>
+      )}
+      {ready && (
+        <div className="touch-controls">
+          {TOUCH_BUTTONS.map((b) => (
+            <button
+              key={b.label}
+              type="button"
+              className={`touch ${b.className}`}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setTouch(b.bit, true);
+              }}
+              onPointerUp={(e) => {
+                e.preventDefault();
+                setTouch(b.bit, false);
+              }}
+              onPointerCancel={() => setTouch(b.bit, false)}
+            >
+              {b.label}
+            </button>
+          ))}
         </div>
       )}
     </div>
