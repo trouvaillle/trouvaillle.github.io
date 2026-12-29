@@ -43,6 +43,10 @@ export class AudioPlayer {
     );
   }
 
+  getContext(): AudioContext | null {
+    return this.ctx;
+  }
+
   play(name: SoundEvent, pan = 0): void {
     const ctx = this.ctx;
     const buffer = this.buffers.get(name);

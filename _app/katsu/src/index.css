@@ -66,6 +66,11 @@
 .touch__power {
   background: rgba(220, 40, 40, 0.6);
 }
+.hint {
+  margin-top: 2px;
+  font-size: 10px;
+  opacity: 0.8;
+}
 @media (pointer: coarse) {
   .touch-controls {
     display: flex;

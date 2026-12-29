@@ -26,6 +26,7 @@ export interface GameSnapshot {
   animTimer: number;
   p1Computer: boolean;
   p2Computer: boolean;
+  powerOption: boolean;
   winScore: number;
 }
 
@@ -67,6 +68,7 @@ export class Game {
   private phaseTimer = 0;
   private state: GameState = 'menu';
   private timer = 0;
+  private demoTimer = 0;
   private prevPower: [boolean, boolean] = [false, false];
   private prevExtra: [boolean, boolean] = [false, false];
   private onChange: (snapshot: GameSnapshot) => void;
@@ -117,6 +119,7 @@ export class Game {
       animTimer: this.animTimer,
       p1Computer: this.p1Computer,
       p2Computer: this.p2Computer,
+      powerOption: this.powerOption,
       winScore: this.winScore,
     };
   }
@@ -173,13 +176,20 @@ export class Game {
       this.powerOption = !this.powerOption;
       this.sound('menu');
     }
+    const y = this.inputs[0].y || this.inputs[1].y;
+    if (y !== 0) {
+      const scores = [5, 10, 15];
+      const next = (scores.indexOf(this.winScore) + (y < 0 ? 1 : 2)) % scores.length;
+      this.winScore = scores[next];
+      this.sound('menu');
+    }
     if (this.inputs[0].x !== 0 || this.inputs[1].x !== 0) {
       this.selection = this.inputs[0].x < 0 || this.inputs[1].x < 0 ? 0 : 1;
     }
-    if (p1Power) {
-      this.startMatch(false, this.selection === 1);
-    } else if (p2Power) {
-      this.startMatch(false, false);
+    if (p1Power || p2Power) {
+      if (this.powerOption) this.startMatch(false, false);
+      else if (this.selection === 0) this.startMatch(false, true);
+      else this.startMatch(true, false);
     } else if (this.phaseTimer > 300) {
       this.startMatch(true, true);
     }
@@ -188,6 +198,7 @@ export class Game {
   private startMatch(p1Computer: boolean, p2Computer: boolean): void {
     this.p1Computer = p1Computer;
     this.p2Computer = p2Computer;
+    this.demoTimer = p1Computer && p2Computer ? 900 : 0;
     this.p1Score = 0;
     this.p2Score = 0;
     this.serveSide = 0;
@@ -195,7 +206,7 @@ export class Game {
     this.ball = createBall(this.serveSide);
     this.state = 'intro';
     this.timer = 0;
-    this.sound('menu');
+    this.sound('special');
   }
 
   private tickIntro(): void {
@@ -207,6 +218,14 @@ export class Game {
   }
 
   private tickPlay(): void {
+    if (this.demoTimer > 0) {
+      this.demoTimer -= 1;
+      if (this.demoTimer === 0) {
+        this.state = 'gameEnd';
+        this.timer = 0;
+        return;
+      }
+    }
     const events = {
       sound: (name: SoundEvent, pan: number) => this.sound(name, pan),
     };

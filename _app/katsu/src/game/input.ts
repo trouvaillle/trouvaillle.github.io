@@ -1,29 +1,5 @@
 import type { PikaInput } from './physics';
 
-const P1_KEYS: Record<string, number> = {
-  a: 0x4,
-  A: 0x4,
-  d: 0x8,
-  D: 0x8,
-  w: 0x1,
-  W: 0x1,
-  s: 0x2,
-  S: 0x2,
-  z: 0x10,
-  Z: 0x10,
-  x: 0x20,
-  X: 0x20,
-};
-
-const P2_KEYS: Record<string, number> = {
-  ArrowLeft: 0x4,
-  ArrowRight: 0x8,
-  ArrowUp: 0x1,
-  ArrowDown: 0x2,
-  Enter: 0x10,
-  Shift: 0x20,
-};
-
 export const INPUT_BITS = {
   up: 0x1,
   down: 0x2,
@@ -33,12 +9,39 @@ export const INPUT_BITS = {
   extra: 0x20,
 } as const;
 
+const P1_KEYS: Record<string, number> = {
+  d: INPUT_BITS.left,
+  g: INPUT_BITS.right,
+  r: INPUT_BITS.up,
+  f: INPUT_BITS.down,
+  z: INPUT_BITS.power,
+  x: INPUT_BITS.extra,
+  v: INPUT_BITS.extra,
+};
+
+const P2_KEYS: Record<string, number> = {
+  ArrowLeft: INPUT_BITS.left,
+  ArrowRight: INPUT_BITS.right,
+  ArrowUp: INPUT_BITS.up,
+  ArrowDown: INPUT_BITS.down,
+  Numpad4: INPUT_BITS.left,
+  Numpad6: INPUT_BITS.right,
+  Numpad8: INPUT_BITS.up,
+  Numpad2: INPUT_BITS.down,
+  Enter: INPUT_BITS.power,
+  Numpad0: INPUT_BITS.power,
+  m: INPUT_BITS.power,
+  Shift: INPUT_BITS.extra,
+  NumpadDecimal: INPUT_BITS.extra,
+  n: INPUT_BITS.extra,
+};
+
 export class PlayerInput {
   private bits = 0;
   private virtual = 0;
   private down = new Set<string>();
-  private readonly handlerDown = (e: KeyboardEvent): void => this.on(e.key, true);
-  private readonly handlerUp = (e: KeyboardEvent): void => this.on(e.key, false);
+  private readonly handlerDown = (e: KeyboardEvent): void => this.on(e, true);
+  private readonly handlerUp = (e: KeyboardEvent): void => this.on(e, false);
 
   constructor(private readonly map: Record<string, number>) {
     window.addEventListener('keydown', this.handlerDown);
@@ -57,7 +60,8 @@ export class PlayerInput {
     this.bits = b;
   }
 
-  private on(key: string, isDown: boolean): void {
+  private on(e: KeyboardEvent, isDown: boolean): void {
+    const key = e.code.startsWith('Numpad') ? e.code : e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (this.map[key] === undefined) return;
     if (isDown) this.down.add(key); else this.down.delete(key);
     this.recompute();

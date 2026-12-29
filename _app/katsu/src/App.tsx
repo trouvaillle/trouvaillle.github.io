@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Game } from './game/engine';
 import { AudioPlayer } from './game/audio';
+import { BgmPlayer } from './game/music';
 import { createP1Input, createP2Input, INPUT_BITS } from './game/input';
 import type { GameSnapshot } from './game/engine';
 
 const TOUCH_BUTTONS = [
   { label: '◀', bit: INPUT_BITS.left, className: 'touch__left' },
   { label: '▶', bit: INPUT_BITS.right, className: 'touch__right' },
-  { label: '점프', bit: INPUT_BITS.up, className: 'touch__jump' },
+  { label: '▲', bit: INPUT_BITS.up, className: 'touch__jump' },
+  { label: '▼', bit: INPUT_BITS.down, className: 'touch__down' },
   { label: '파워', bit: INPUT_BITS.power, className: 'touch__power' },
   { label: '옵션', bit: INPUT_BITS.extra, className: 'touch__extra' },
 ];
@@ -16,6 +18,7 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gameRef = useRef<Game | null>(null);
   const audioRef = useRef<AudioPlayer | null>(null);
+  const bgmRef = useRef<BgmPlayer | null>(null);
   const p1Ref = useRef<ReturnType<typeof createP1Input> | null>(null);
   const p2Ref = useRef<ReturnType<typeof createP2Input> | null>(null);
   const [ready, setReady] = useState(false);
@@ -29,6 +32,9 @@ export default function App() {
         const canvas = canvasRef.current;
         if (!canvas) throw new Error('no canvas');
         const audio = new AudioPlayer();
+        const bgm = new BgmPlayer(audio);
+        void bgm.load('/app/katsu/music/BGM.mid');
+        bgmRef.current = bgm;
         const p1 = createP1Input();
         const p2 = createP2Input();
         audioRef.current = audio;
@@ -73,6 +79,7 @@ export default function App() {
       gameRef.current?.stop();
       p1Ref.current?.dispose();
       p2Ref.current?.dispose();
+      bgmRef.current?.dispose();
       audioRef.current?.dispose();
     };
   }, []);
@@ -92,6 +99,12 @@ export default function App() {
             {snapshot.p1Score} : {snapshot.p2Score}
           </div>
           <div className="state">{snapshot.state}</div>
+          {snapshot.state === 'menu' && (
+            <div className="hint">
+              1P D/G/R/F·Z/X · 2P ←→↑↓·Enter/Shift · {snapshot.winScore}점 ·{' '}
+              {snapshot.powerOption ? '2P vs 2P' : snapshot.selection === 0 ? '1P vs CPU' : 'CPU vs 2P'}
+            </div>
+          )}
         </div>
       )}
       {ready && (
