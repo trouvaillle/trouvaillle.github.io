@@ -1,21 +1,21 @@
 import { loadImage, type ImageSource } from './render';
 
 export const imagePaths: Record<string, string> = {
-  player: '/app/katsu/assets/images/bmp_103.png',
-  ball: '/app/katsu/assets/images/bmp_104.png',
-  court: '/app/katsu/assets/images/bmp_106.png',
-  smallPlayer: '/app/katsu/assets/images/bmp_113.png',
-  shadow: '/app/katsu/assets/images/bmp_114.png',
-  player2: '/app/katsu/assets/images/bmp_115.png',
-  wave: '/app/katsu/assets/images/bmp_119.png',
-  bg2: '/app/katsu/assets/images/bmp_120.png',
-  bg3: '/app/katsu/assets/images/bmp_121.png',
-  logo: '/app/katsu/assets/images/bmp_122.png',
-  digits: '/app/katsu/assets/images/bmp_123.png',
-  powerBar: '/app/katsu/assets/images/bmp_124.png',
-  cursor: '/app/katsu/assets/images/bmp_125.png',
-  menuFooter: '/app/katsu/assets/images/bmp_126.png',
-  vshape: '/app/katsu/assets/images/bmp_131.png',
+  player: '/app/katsu/images/bmp_103.png',
+  ball: '/app/katsu/images/bmp_104.png',
+  court: '/app/katsu/images/bmp_106.png',
+  smallPlayer: '/app/katsu/images/bmp_113.png',
+  shadow: '/app/katsu/images/bmp_114.png',
+  player2: '/app/katsu/images/bmp_115.png',
+  wave: '/app/katsu/images/bmp_119.png',
+  bg2: '/app/katsu/images/bmp_120.png',
+  bg3: '/app/katsu/images/bmp_121.png',
+  logo: '/app/katsu/images/bmp_122.png',
+  digits: '/app/katsu/images/bmp_123.png',
+  powerBar: '/app/katsu/images/bmp_124.png',
+  cursor: '/app/katsu/images/bmp_125.png',
+  menuFooter: '/app/katsu/images/bmp_126.png',
+  vshape: '/app/katsu/images/bmp_131.png',
 };
 
 let images = new Map<string, ImageSource>();

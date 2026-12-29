@@ -1,33 +1,68 @@
 import type { SoundEvent } from './physics';
 
 const WAV: Record<SoundEvent, string> = {
-  hit: 'wave_140.wav',
+  special: 'wave_140.wav',
   power: 'wave_141.wav',
   jump: 'wave_142.wav',
-  score: 'wave_143.wav',
-  wall: 'wave_144.wav',
-  net: 'wave_145.wav',
-  win: 'wave_146.wav',
+  hit: 'wave_142.wav',
+  menu: 'wave_143.wav',
+  spike: 'wave_145.wav',
+  score: 'wave_146.wav',
 };
 
-export class AudioPlayer {
-  private cache = new Map<string, HTMLAudioElement[]>();
+const BASE = '/app/katsu/sounds/';
 
-  play(name: SoundEvent): void {
-    const src = `/app/katsu/assets/sounds/${WAV[name]}`;
-    let pool = this.cache.get(src);
-    if (!pool) {
-      pool = [];
-      this.cache.set(src, pool);
-    }
-    let audio = pool.find((a) => a.paused);
-    if (!audio) {
-      if (pool.length >= 8) pool.shift();
-      audio = new Audio(src);
-      audio.volume = 0.5;
-      pool.push(audio);
-    }
-    audio.currentTime = 0;
-    void audio.play().catch(() => undefined);
+export class AudioPlayer {
+  private ctx: AudioContext | null = null;
+  private buffers = new Map<SoundEvent, AudioBuffer>();
+  private readonly unlock = (): void => {
+    if (!this.ctx) this.ctx = new AudioContext();
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    void this.preload();
+  };
+
+  constructor() {
+    window.addEventListener('keydown', this.unlock, { once: true });
+    window.addEventListener('pointerdown', this.unlock, { once: true });
+  }
+
+  private async preload(): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    await Promise.all(
+      (Object.keys(WAV) as SoundEvent[]).map(async (name) => {
+        if (this.buffers.has(name)) return;
+        try {
+          const res = await fetch(BASE + WAV[name]);
+          const raw = await res.arrayBuffer();
+          this.buffers.set(name, await ctx.decodeAudioData(raw));
+        } catch {
+          // Ignore unavailable sound files.
+        }
+      }),
+    );
+  }
+
+  play(name: SoundEvent, pan = 0): void {
+    const ctx = this.ctx;
+    const buffer = this.buffers.get(name);
+    if (!ctx || ctx.state !== 'running' || !buffer) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.5;
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    source.connect(gain);
+    gain.connect(panner);
+    panner.connect(ctx.destination);
+    source.start();
+  }
+
+  dispose(): void {
+    window.removeEventListener('keydown', this.unlock);
+    window.removeEventListener('pointerdown', this.unlock);
+    if (this.ctx) void this.ctx.close();
+    this.ctx = null;
   }
 }

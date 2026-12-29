@@ -185,14 +185,7 @@ export function expectedLandingX(ball: Ball): number {
   return x;
 }
 
-export type SoundEvent =
-  | "hit"
-  | "power"
-  | "jump"
-  | "score"
-  | "wall"
-  | "net"
-  | "win";
+export type SoundEvent = 'special' | 'power' | 'jump' | 'hit' | 'menu' | 'spike' | 'score';
 
 export interface EngineEvents {
   sound?: (name: SoundEvent, pan: number) => void;
@@ -208,7 +201,6 @@ export function updateBall(ball: Ball, events?: EngineEvents): boolean {
 
   if (ball.x - BALL_RADIUS + vx < 0 || GROUND_WIDTH - 20 < ball.x - BALL_RADIUS + vx) {
     ball.vx = -ball.vx;
-    events?.sound?.("wall", (ball.x * 4 - 864) / 432);
   }
 
   if (ball.y + ball.vy - BALL_RADIUS < -BALL_RADIUS) ball.vy = 1;
@@ -219,7 +211,6 @@ export function updateBall(ball: Ball, events?: EngineEvents): boolean {
       if (ball.vy > 0) ball.vy = -ball.vy;
     } else {
       ball.vx = ball.x < HALF_WIDTH ? -abs(ball.vx) : abs(ball.vx);
-      events?.sound?.("net", (ball.x * 4 - 864) / 432);
     }
   }
 
@@ -231,7 +222,7 @@ export function updateBall(ball: Ball, events?: EngineEvents): boolean {
     ball.trailSize = 20;
     ball.trailX = ball.x;
     ball.trailY = 272;
-    events?.sound?.("score", (ball.x * 4 - 864) / 432);
+    events?.sound?.('score', (ball.x - HALF_WIDTH) / HALF_WIDTH);
     return true;
   }
   ball.x = (ball.x + ball.vx) | 0;
@@ -271,7 +262,7 @@ export function hitBall(
     ball.trailY = ball.y;
     ball.vy = sign(ball.vy) * input.y * 2;
     ball.trailSize = 20;
-    events?.sound?.("power", (ball.x * 4 - 864) / 432);
+    events?.sound?.('spike', (ball.x - HALF_WIDTH) / HALF_WIDTH);
     ball.trailFlag = 1;
   } else {
     ball.trailFlag = 0;
@@ -396,7 +387,7 @@ export function updatePlayer(
     player.vy = -16;
     player.state = 1;
     player.frame = 0;
-    events?.sound?.("jump", (player.x * 4 - 864) / 432);
+    events?.sound?.('jump', (player.x * 4 - 864) / 432);
   }
 
   player.y = (player.y + player.vy) | 0;
@@ -420,13 +411,13 @@ export function updatePlayer(
       player.animCounter = 5;
       player.frame = 0;
       player.state = 2;
-      events?.sound?.("power", (player.x * 4 - 864) / 432);
+      events?.sound?.('power', (player.x * 4 - 864) / 432);
     } else if (player.state === 0 && input.x !== 0) {
       player.state = 3;
       player.frame = 0;
       player.lastDir = input.x;
       player.vy = -5;
-      events?.sound?.("hit", (player.x * 4 - 864) / 432);
+      events?.sound?.('hit', (player.x * 4 - 864) / 432);
     }
   }
 

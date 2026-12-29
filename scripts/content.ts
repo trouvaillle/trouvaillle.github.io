@@ -564,17 +564,22 @@ async function findBuildableApps(): Promise<BuildableApp[]> {
 }
 
 async function buildViteApp(app: BuildableApp): Promise<void> {
-  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+  const usePnpm = await fileExists(path.join(app.dir, "pnpm-lock.yaml"));
+  const manager = usePnpm ? "pnpm" : "npm";
+  const command = process.platform === "win32" ? `${manager}.cmd` : manager;
   const useShell = process.platform === "win32";
   const viteBin = path.join(app.dir, "node_modules", "vite", "bin", "vite.js");
 
   if (!(await fileExists(viteBin))) {
     console.log(`[content] installing dependencies for app "${app.name}"`);
-    await runAppCommand(npm, ["ci", "--no-audit", "--no-fund"], app.dir, useShell);
+    const args = usePnpm
+      ? ["install", "--frozen-lockfile"]
+      : ["ci", "--no-audit", "--no-fund"];
+    await runAppCommand(command, args, app.dir, useShell);
   }
 
   console.log(`[content] building app "${app.name}"`);
-  await runAppCommand(npm, ["run", "build"], app.dir, useShell);
+  await runAppCommand(command, ["run", "build"], app.dir, useShell);
 }
 
 async function stageBuildableApp(app: BuildableApp, appOut: string): Promise<void> {

@@ -1,10 +1,11 @@
 import {
   createBall,
   createPlayer,
+  emptyInput,
   expectedLandingX,
   runPhysicsStep,
 } from './physics';
-import type { Ball, Player } from './physics';
+import type { Ball, PikaInput, Player, SoundEvent } from './physics';
 import type { ImageSource } from './render';
 import { AudioPlayer } from './audio';
 import { Renderer } from './render';
@@ -12,9 +13,8 @@ import { Renderer } from './render';
 const W = 432;
 const H = 304;
 const NET_X = 216;
-const WIN_SCORE = 15;
 
-export type GameState = 'intro' | 'menu' | 'play' | 'roundEnd' | 'gameEnd';
+export type GameState = 'menu' | 'intro' | 'play' | 'roundEnd' | 'gameEnd';
 
 export interface GameSnapshot {
   state: GameState;
@@ -24,11 +24,15 @@ export interface GameSnapshot {
   serveSide: number;
   selection: number;
   animTimer: number;
+  p1Computer: boolean;
+  p2Computer: boolean;
+  winScore: number;
 }
 
 const imageKeys = {
   logo: 'logo',
   bg2: 'bg2',
+  bg3: 'bg3',
   wave: 'wave',
   player2: 'player2',
   cursor: 'cursor',
@@ -38,25 +42,33 @@ const imageKeys = {
   player: 'player',
   ball: 'ball',
   digits: 'digits',
+  powerBar: 'powerBar',
+  vshape: 'vshape',
 } as const;
 
-type Images = Map<typeof imageKeys[keyof typeof imageKeys], ImageSource>;
+type Images = Map<keyof typeof imageKeys, ImageSource>;
 
 export class Game {
   private renderer: Renderer;
   private audio: AudioPlayer;
   private players: [Player, Player];
   private ball: Ball;
-  private inputs: [{ x: number; y: number; power: number; extra: number }, { x: number; y: number; power: number; extra: number }];
+  private inputs: [PikaInput, PikaInput];
   private tickTimer: number | null = null;
   private p1Score = 0;
   private p2Score = 0;
   private serveSide = 0;
   private selection = 0;
+  private winScore = 15;
+  private powerOption = true;
+  private p1Computer = false;
+  private p2Computer = true;
   private animTimer = 0;
   private phaseTimer = 0;
-  private state: GameState = 'intro';
+  private state: GameState = 'menu';
   private timer = 0;
+  private prevPower: [boolean, boolean] = [false, false];
+  private prevExtra: [boolean, boolean] = [false, false];
   private onChange: (snapshot: GameSnapshot) => void;
   private images: Images | null = null;
 
@@ -64,23 +76,20 @@ export class Game {
     this.renderer = new Renderer(canvas, W, H);
     this.audio = audio;
     this.onChange = onChange;
-    this.players = [createPlayer(0, false), createPlayer(1, false)];
+    this.players = [createPlayer(0, false), createPlayer(1, true)];
     this.ball = createBall(0);
-    this.inputs = [
-      { x: 0, y: 0, power: 0, extra: 0 },
-      { x: 0, y: 0, power: 0, extra: 0 },
-    ];
+    this.inputs = [emptyInput(), emptyInput()];
   }
 
   async start(): Promise<void> {
     const { init, get } = await import('./image');
     await init();
-    const images = new Map<typeof imageKeys[keyof typeof imageKeys], ImageSource>();
-    for (const [, path] of Object.entries(imageKeys)) {
-      images.set(path as any, get(path as any));
+    const images = new Map<keyof typeof imageKeys, ImageSource>();
+    for (const key of Object.keys(imageKeys) as (keyof typeof imageKeys)[]) {
+      images.set(key, get(key));
     }
     this.images = images;
-    this.players = [createPlayer(0, false), createPlayer(1, false)];
+    this.players = [createPlayer(0, false), createPlayer(1, true)];
     this.ball = createBall(this.serveSide);
     this.tickTimer = window.setInterval(() => this.tick(), 40);
   }
@@ -92,7 +101,7 @@ export class Game {
     }
   }
 
-  setInputs(p1: { x: number; y: number; power: number; extra: number }, p2: { x: number; y: number; power: number; extra: number }): void {
+  setInputs(p1: PikaInput, p2: PikaInput): void {
     this.inputs[0] = p1;
     this.inputs[1] = p2;
   }
@@ -106,20 +115,32 @@ export class Game {
       serveSide: this.serveSide,
       selection: this.selection,
       animTimer: this.animTimer,
+      p1Computer: this.p1Computer,
+      p2Computer: this.p2Computer,
+      winScore: this.winScore,
     };
   }
 
-  private sound(name: string): void {
-    this.audio.play(name as any);
+  private sound(name: SoundEvent, pan = 0): void {
+    this.audio.play(name, pan);
+  }
+
+  private pressed(index: 0 | 1, field: 'power' | 'extra'): boolean {
+    const now = this.inputs[index][field] === 1;
+    const prev = field === 'power' ? this.prevPower[index] : this.prevExtra[index];
+    if (field === 'power') this.prevPower[index] = now;
+    else this.prevExtra[index] = now;
+    return now && !prev;
   }
 
   private tick(): void {
+    this.animTimer = (this.animTimer + 1) % 40;
     switch (this.state) {
-      case 'intro':
-        this.tickIntro();
-        break;
       case 'menu':
         this.tickMenu();
+        break;
+      case 'intro':
+        this.tickIntro();
         break;
       case 'play':
         this.tickPlay();
@@ -135,67 +156,91 @@ export class Game {
     this.onChange(this.snapshot());
   }
 
+  private tickMenu(): void {
+    this.phaseTimer += 1;
+    this.timer = this.phaseTimer;
+    const p1Power = this.pressed(0, 'power');
+    const p2Power = this.pressed(1, 'power');
+    const p1Extra = this.pressed(0, 'extra');
+    const p2Extra = this.pressed(1, 'extra');
+
+    if (this.phaseTimer < 30) {
+      if (p1Power || p2Power) this.phaseTimer = 30;
+      return;
+    }
+
+    if (p1Extra || p2Extra) {
+      this.powerOption = !this.powerOption;
+      this.sound('menu');
+    }
+    if (this.inputs[0].x !== 0 || this.inputs[1].x !== 0) {
+      this.selection = this.inputs[0].x < 0 || this.inputs[1].x < 0 ? 0 : 1;
+    }
+    if (p1Power) {
+      this.startMatch(false, this.selection === 1);
+    } else if (p2Power) {
+      this.startMatch(false, false);
+    } else if (this.phaseTimer > 300) {
+      this.startMatch(true, true);
+    }
+  }
+
+  private startMatch(p1Computer: boolean, p2Computer: boolean): void {
+    this.p1Computer = p1Computer;
+    this.p2Computer = p2Computer;
+    this.p1Score = 0;
+    this.p2Score = 0;
+    this.serveSide = 0;
+    this.players = [createPlayer(0, p1Computer), createPlayer(1, p2Computer)];
+    this.ball = createBall(this.serveSide);
+    this.state = 'intro';
+    this.timer = 0;
+    this.sound('menu');
+  }
+
   private tickIntro(): void {
     this.timer += 1;
     if (this.timer > 70) {
-      this.state = 'menu';
+      this.state = 'play';
       this.timer = 0;
     }
   }
 
-  private tickMenu(): void {
-    this.phaseTimer += 1;
-    if (this.phaseTimer > 60) {
-      this.p1Score = 0;
-      this.p2Score = 0;
-      this.serveSide = 0;
-      this.resetRound();
-    }
-  }
-
   private tickPlay(): void {
-    const events: { sound: (name: string) => void } = {
-      sound: (name) => void this.sound(name),
+    const events = {
+      sound: (name: SoundEvent, pan: number) => this.sound(name, pan),
     };
-    const landed = runPhysicsStep(this.players, this.ball as Ball, this.inputs, events);
+    const landed = runPhysicsStep(this.players, this.ball, this.inputs, events);
     this.ball.landingX = expectedLandingX(this.ball);
     if (landed) {
       const scorer = this.ball.x < NET_X ? 1 : 0;
       if (scorer === 0) this.p1Score += 1;
       else this.p2Score += 1;
-      this.sound('score');
-      this.state = 'roundEnd';
+      this.serveSide = scorer === 0 ? 0 : 1;
+      this.state = this.p1Score >= this.winScore || this.p2Score >= this.winScore ? 'gameEnd' : 'roundEnd';
       this.timer = 0;
     }
-    this.render();
-    this.onChange(this.snapshot());
   }
 
   private tickRoundEnd(): void {
     this.timer += 1;
-    if (this.timer > 50) {
-      if (this.p1Score >= WIN_SCORE || this.p2Score >= WIN_SCORE) {
-        this.state = 'gameEnd';
-        this.timer = 0;
-        this.sound('win');
-      } else {
-        this.serveSide = this.serveSide === 0 ? 1 : 0;
-        this.resetRound();
-      }
+    if (this.timer > 10) {
+      this.resetRound();
     }
   }
 
   private tickGameEnd(): void {
     this.timer += 1;
-    if (this.timer > 300) {
-      this.state = 'intro';
+    if (this.timer > 210 || (this.timer > 70 && (this.pressed(0, 'power') || this.pressed(1, 'power')))) {
+      this.state = 'menu';
+      this.phaseTimer = 0;
       this.timer = 0;
     }
   }
 
   private resetRound(): void {
     this.ball = createBall(this.serveSide);
-    this.players = [createPlayer(0, false), createPlayer(1, false)];
+    this.players = [createPlayer(0, this.p1Computer), createPlayer(1, this.p2Computer)];
     this.state = 'play';
     this.timer = 0;
   }
@@ -203,11 +248,11 @@ export class Game {
   private render(): void {
     if (!this.images) return;
     switch (this.state) {
-      case 'intro':
-        this.renderIntro();
-        break;
       case 'menu':
         this.renderMenu();
+        break;
+      case 'intro':
+        this.renderIntro();
         break;
       case 'play':
       case 'roundEnd':
@@ -217,9 +262,63 @@ export class Game {
     }
   }
 
-  private img(key: string): ImageSource {
+  private img(key: keyof typeof imageKeys): ImageSource {
     if (!this.images) throw new Error('images not loaded');
-    return this.images.get(key as any) as ImageSource;
+    return this.images.get(key) as ImageSource;
+  }
+
+  private renderMenu(): void {
+    this.renderer.clear();
+    const bg = this.img('bg2');
+    const bgW = bg.element.width;
+    const bgH = bg.element.height;
+    const scroll = this.phaseTimer % bgW;
+    for (let row = 0; row < Math.ceil(H / bgH) + 1; row++) {
+      for (let col = -1; col < Math.ceil(W / bgW) + 1; col++) {
+        const x = col * bgW - scroll;
+        const y = row * bgH - scroll;
+        this.renderer.draw(bg, 0, 0, bgW, bgH, x, y, bgW, bgH);
+      }
+    }
+    const title = this.img('wave');
+    const tw = title.element.width;
+    const th = title.element.height;
+    const zoom = Math.min(this.phaseTimer, 30) / 30;
+    const dw = tw * (0.5 + zoom * 0.5);
+    const dh = th * (0.5 + zoom * 0.5);
+    this.renderer.draw(title, 0, 0, tw, th, NET_X - dw / 2, 44 - dh / 2 + zoom * 20, dw, dh);
+    const subtitle = this.img('player2');
+    const sw2 = subtitle.element.width;
+    const sh2 = subtitle.element.height;
+    const bounce = Math.round(Math.sin((this.phaseTimer % 9) * (Math.PI / 9)) * 10);
+    this.renderer.draw(subtitle, 0, 0, sw2, sh2, NET_X - sw2 / 2, 118 + bounce, sw2, sh2);
+    const cursor = this.img('cursor');
+    for (let i = 0; i < 2; i++) {
+      const isSel = this.selection === i;
+      const pulse = isSel ? this.animTimer : 0;
+      const w = 120 + pulse * 2;
+      const h = 20 + pulse * 2;
+      const x = NET_X - w / 2;
+      const y = 184 + i * 30 - pulse / 2;
+      const sy = i === 0 ? 0 : 20;
+      this.renderer.draw(cursor, 0, sy, 120, 20, x, y, w, h);
+    }
+    const powerBar = this.img('powerBar');
+    this.renderer.draw(
+      powerBar,
+      this.powerOption ? 0 : 40,
+      0,
+      40,
+      24,
+      NET_X - 40,
+      246,
+      80,
+      24,
+    );
+    const footer = this.img('menuFooter');
+    const fw = footer.element.width;
+    const fh = footer.element.height;
+    this.renderer.draw(footer, 0, 0, fw, fh, NET_X - fw / 2, H - fh, fw, fh);
   }
 
   private renderIntro(): void {
@@ -237,44 +336,6 @@ export class Game {
     this.renderer.clip(0, 0, W, H);
     this.renderer.draw(logo, 0, 0, iw, ih, x, y, dw, dh);
     this.renderer.restore();
-  }
-
-  private renderMenu(): void {
-    this.renderer.clear();
-    const bg = this.img('bg2');
-    const bgW = bg.element.width;
-    const bgH = bg.element.height;
-    const scroll = this.phaseTimer % 104;
-    for (let row = 0; row < Math.ceil(H / bgH) + 1; row++) {
-      for (let col = 0; col < Math.ceil(W / bgW) + 1; col++) {
-        const x = col * bgW - scroll;
-        const y = row * bgH - scroll;
-        this.renderer.draw(bg, 0, 0, bgW, bgH, x, y, bgW, bgH);
-      }
-    }
-    const title = this.img('wave');
-    const tw = title.element.width;
-    const th = title.element.height;
-    this.renderer.draw(title, 0, 0, tw, th, 140, 80, tw, th);
-    const subtitle = this.img('player2');
-    const sw2 = subtitle.element.width;
-    const sh2 = subtitle.element.height;
-    this.renderer.draw(subtitle, 0, 0, sw2, sh2, 170, 40, sw2, sh2);
-    const cursor = this.img('cursor');
-    for (let i = 0; i < 2; i++) {
-      const isSel = this.selection === i;
-      const pulse = isSel ? this.animTimer : 0;
-      const w = 120 + pulse * 2;
-      const h = 20 + pulse * 2;
-      const x = NET_X - w / 2;
-      const y = 184 + i * 30 - pulse / 2;
-      const sy = i === 0 ? 0 : 20;
-      this.renderer.draw(cursor, 0, sy, 120, 20, x, y, w, h);
-    }
-    const footer = this.img('menuFooter');
-    const fw = footer.element.width;
-    const fh = footer.element.height;
-    this.renderer.draw(footer, 0, 0, fw, fh, NET_X - fw / 2, H - fh, fw, fh);
   }
 
   private renderPlay(): void {
