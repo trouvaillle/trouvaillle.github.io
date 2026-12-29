@@ -73,7 +73,7 @@ export function createPlayer(side: 0 | 1, computer: boolean): Player {
     x: side === 0 ? 36 : 396,
     y: PLAYER_GROUND_Y,
     vy: 0,
-    lastDir: 1,
+    lastDir: side === 0 ? 1 : -1,
     stun: 0,
     hit: 0,
     state: 0,
@@ -113,6 +113,7 @@ export function resetPlayer(p: Player, serve: number): void {
   p.state = 0;
   p.frame = 0;
   p.animCounter = 1;
+  p.lastDir = p.side === 0 ? 1 : -1;
   p.specialFlag = 0;
   p.specialDir = 0;
   p.tendency = rand() % 5;
@@ -412,10 +413,10 @@ export function updatePlayer(
       player.frame = 0;
       player.state = 2;
       events?.sound?.('power', (player.x * 4 - 864) / 432);
-    } else if (player.state === 0 && input.x !== 0) {
+    } else if (player.state === 0 && (input.x !== 0 || player.side === 1)) {
       player.state = 3;
       player.frame = 0;
-      player.lastDir = input.x;
+      player.lastDir = input.x !== 0 ? input.x : -1;
       player.vy = -5;
       events?.sound?.('hit', (player.x * 4 - 864) / 432);
     }

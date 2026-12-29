@@ -3,9 +3,13 @@
   text-align: center;
   color: #fff;
   background: #000;
-  min-height: 100vh;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
-  position: relative;
+  touch-action: none;
 }
 .status {
   position: absolute;
@@ -18,8 +22,9 @@
 .game-canvas {
   display: block;
   background: #000;
-  width: min(100vw, calc(100vh * 432 / 304));
-  height: auto;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   image-rendering: pixelated;
 }
 .hud {

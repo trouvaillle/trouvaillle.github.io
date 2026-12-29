@@ -1,14 +1,31 @@
 export class ImageSource {
-  readonly element: HTMLImageElement;
-  constructor(element: HTMLImageElement) {
+  readonly element: HTMLImageElement | HTMLCanvasElement;
+  constructor(element: HTMLImageElement | HTMLCanvasElement) {
     this.element = element;
   }
 }
 
-export function loadImage(src: string): Promise<ImageSource> {
+export function loadImage(src: string, redKey = false): Promise<ImageSource> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(new ImageSource(img));
+    img.onload = () => {
+      if (!redKey) {
+        resolve(new ImageSource(img));
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const px = data.data;
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i] === 255 && px[i + 1] === 0 && px[i + 2] === 0) px[i + 3] = 0;
+      }
+      ctx.putImageData(data, 0, 0);
+      resolve(new ImageSource(canvas));
+    };
     img.onerror = () => reject(new Error('failed to load: ' + src));
     img.src = src;
   });
@@ -34,11 +51,6 @@ export class Renderer {
     this.height = height;
     this.canvas.width = width;
     this.canvas.height = height;
-    const dpr = window.devicePixelRatio || 1;
-    if (dpr !== 1) {
-      this.canvas.style.width = width + 'px';
-      this.canvas.style.height = height + 'px';
-    }
   }
 
   fill(color: string, x: number, y: number, w: number, h: number): void {

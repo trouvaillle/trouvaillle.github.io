@@ -3,20 +3,22 @@ import { loadImage, type ImageSource } from './render';
 export const imagePaths: Record<string, string> = {
   player: '/app/katsu/images/bmp_103.png',
   ball: '/app/katsu/images/bmp_104.png',
-  court: '/app/katsu/images/bmp_106.png',
-  smallPlayer: '/app/katsu/images/bmp_113.png',
+  sky: '/app/katsu/images/bmp_106.png',
+  ui: '/app/katsu/images/bmp_113.png',
   shadow: '/app/katsu/images/bmp_114.png',
-  player2: '/app/katsu/images/bmp_115.png',
-  wave: '/app/katsu/images/bmp_119.png',
-  bg2: '/app/katsu/images/bmp_120.png',
-  bg3: '/app/katsu/images/bmp_121.png',
-  logo: '/app/katsu/images/bmp_122.png',
-  digits: '/app/katsu/images/bmp_123.png',
+  title: '/app/katsu/images/bmp_115.png',
+  ready: '/app/katsu/images/bmp_119.png',
+  menuChar1: '/app/katsu/images/bmp_120.png',
+  menuChar2: '/app/katsu/images/bmp_121.png',
+  menuItem: '/app/katsu/images/bmp_122.png',
+  clouds: '/app/katsu/images/bmp_123.png',
   powerBar: '/app/katsu/images/bmp_124.png',
   cursor: '/app/katsu/images/bmp_125.png',
   menuFooter: '/app/katsu/images/bmp_126.png',
   vshape: '/app/katsu/images/bmp_131.png',
 };
+
+const redKeyImages = new Set(['ready']);
 
 let images = new Map<string, ImageSource>();
 let ready = Promise.resolve();
@@ -24,7 +26,9 @@ let ready = Promise.resolve();
 export async function init(): Promise<void> {
   ready = (async () => {
     const keys = Object.keys(imagePaths);
-    const promises = keys.map((k) => loadImage(imagePaths[k]).then((img) => images.set(k, img)));
+    const promises = keys.map((k) =>
+      loadImage(imagePaths[k], redKeyImages.has(k)).then((img) => images.set(k, img)),
+    );
     await Promise.all(promises);
   })();
   await ready;
