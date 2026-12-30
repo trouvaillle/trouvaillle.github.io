@@ -101,7 +101,7 @@ export default function App() {
           <div className="state">{snapshot.state}</div>
           {snapshot.state === 'menu' && (
             <div className="hint">
-              1P D/G/R/F·Z/X · 2P ←→↑↓·Enter/Shift · {snapshot.winScore}점 ·{' '}
+              ↑/↓ 모드 · ←/→ 점수 · Z/Enter 시작 · 1P D/G/R/F Z/X · 2P 방향키 Enter/Shift · {snapshot.winScore}점 ·{' '}
               {snapshot.powerOption ? '2P vs 2P' : snapshot.selection === 0 ? '1P vs CPU' : 'CPU vs 2P'}
             </div>
           )}

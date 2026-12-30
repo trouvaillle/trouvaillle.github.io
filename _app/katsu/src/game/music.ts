@@ -60,6 +60,97 @@ export function parseMids(buffer: ArrayBuffer): { notes: NoteEvent[]; duration: 
   return { notes, duration: tick * SECONDS_PER_TICK };
 }
 
+export function parseSmf(buffer: ArrayBuffer): { notes: NoteEvent[]; duration: number } {
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  if (view.getUint32(0, false) !== 0x4d546864) throw new Error('not a SMF file');
+  const headerLen = view.getUint32(4, false);
+  const division = view.getUint16(8 + headerLen - 2, false);
+  let secondsPerTick = 0.5 / 96;
+  let pos = 8 + headerLen;
+  const active = new Map<number, { time: number; velocity: number }>();
+  const notes: NoteEvent[] = [];
+  let maxTick = 0;
+  let running = 0;
+
+  const readVarlen = (): number => {
+    let value = 0;
+    for (let i = 0; i < 4; i++) {
+      const b = bytes[pos++];
+      value = (value << 7) | (b & 0x7f);
+      if ((b & 0x80) === 0) break;
+    }
+    return value;
+  };
+
+  while (pos + 8 <= bytes.length) {
+    if (view.getUint32(pos, false) !== 0x4d54726b) break;
+    const len = view.getUint32(pos + 4, false);
+    const end = Math.min(pos + 8 + len, bytes.length);
+    pos += 8;
+    let tick = 0;
+    running = 0;
+    while (pos < end) {
+      tick += readVarlen();
+      if (tick > maxTick) maxTick = tick;
+      let status = bytes[pos];
+      if (status < 0x80) {
+        status = running;
+      } else {
+        pos += 1;
+        if (status < 0xf0) running = status;
+      }
+      if (status === 0xff) {
+        const type = bytes[pos++];
+        const size = readVarlen();
+        if (type === 0x51 && size === 3) {
+          const usPerQuarter = (bytes[pos] << 16) | (bytes[pos + 1] << 8) | bytes[pos + 2];
+          secondsPerTick = usPerQuarter / 1_000_000 / division;
+        }
+        pos += size;
+        continue;
+      }
+      if (status === 0xf0 || status === 0xf7) {
+        pos += readVarlen();
+        continue;
+      }
+      const cmd = status & 0xf0;
+      if (cmd === 0x80 || cmd === 0x90 || cmd === 0xa0 || cmd === 0xb0 || cmd === 0xe0) {
+        const d1 = bytes[pos++];
+        const d2 = bytes[pos++];
+        const key = ((status & 0x0f) << 8) | d1;
+        if (cmd === 0x90 && d2 > 0) {
+          active.set(key, { time: tick, velocity: d2 });
+        } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
+          const start = active.get(key);
+          if (start) {
+            active.delete(key);
+            notes.push({
+              time: start.time * secondsPerTick,
+              duration: Math.max((tick - start.time) * secondsPerTick, 0.01),
+              note: d1,
+              velocity: start.velocity / 127,
+            });
+          }
+        }
+      } else if (cmd === 0xc0 || cmd === 0xd0) {
+        pos += 1;
+      } else {
+        pos = end;
+      }
+    }
+    pos = end;
+  }
+  notes.sort((a, b) => a.time - b.time);
+  return { notes, duration: maxTick * secondsPerTick };
+}
+
+export function parseMidi(buffer: ArrayBuffer): { notes: NoteEvent[]; duration: number } {
+  const tag = new DataView(buffer).getUint32(0, false);
+  if (tag === 0x4d546864) return parseSmf(buffer);
+  return parseMids(buffer);
+}
+
 export class BgmPlayer {
   private notes: NoteEvent[] = [];
   private duration = 0;
@@ -77,7 +168,7 @@ export class BgmPlayer {
 
   async load(url: string): Promise<void> {
     const res = await fetch(url);
-    const parsed = parseMids(await res.arrayBuffer());
+    const parsed = parseMidi(await res.arrayBuffer());
     this.notes = parsed.notes;
     this.duration = parsed.duration;
   }

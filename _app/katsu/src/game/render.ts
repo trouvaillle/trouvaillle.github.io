@@ -33,7 +33,7 @@ export function loadImage(src: string, redKey = false): Promise<ImageSource> {
 
 export class Renderer {
   private canvas: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D;
+  readonly ctx: CanvasRenderingContext2D;
   private width: number;
   private height: number;
 

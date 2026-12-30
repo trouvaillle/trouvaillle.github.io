@@ -31,19 +31,20 @@ export interface GameSnapshot {
 }
 
 const imageKeys = {
-  logo: 'logo',
-  bg2: 'bg2',
-  bg3: 'bg3',
-  wave: 'wave',
-  player2: 'player2',
-  cursor: 'cursor',
-  menuFooter: 'menuFooter',
-  court: 'court',
+  sky: 'sky',
+  ball: 'ball',
   shadow: 'shadow',
   player: 'player',
-  ball: 'ball',
+  menuLogo: 'menuLogo',
   digits: 'digits',
-  powerBar: 'powerBar',
+  title: 'title',
+  ready: 'ready',
+  menuChar1: 'menuChar1',
+  menuChar2: 'menuChar2',
+  menuItem: 'menuItem',
+  cursor: 'cursor',
+  menuFooter: 'menuFooter',
+  menuText1: 'menuText1',
   vshape: 'vshape',
 } as const;
 
@@ -61,7 +62,7 @@ export class Game {
   private serveSide = 0;
   private selection = 0;
   private winScore = 15;
-  private powerOption = true;
+  private powerOption = false;
   private p1Computer = false;
   private p2Computer = true;
   private animTimer = 0;
@@ -69,8 +70,11 @@ export class Game {
   private state: GameState = 'menu';
   private timer = 0;
   private demoTimer = 0;
+  private cloudTick = 0;
   private prevPower: [boolean, boolean] = [false, false];
   private prevExtra: [boolean, boolean] = [false, false];
+  private lastX: [number, number] = [0, 0];
+  private lastY: [number, number] = [0, 0];
   private onChange: (snapshot: GameSnapshot) => void;
   private images: Images | null = null;
 
@@ -138,6 +142,7 @@ export class Game {
 
   private tick(): void {
     this.animTimer = (this.animTimer + 1) % 40;
+    this.cloudTick += 1;
     switch (this.state) {
       case 'menu':
         this.tickMenu();
@@ -167,32 +172,37 @@ export class Game {
     const p1Extra = this.pressed(0, 'extra');
     const p2Extra = this.pressed(1, 'extra');
 
-    if (this.phaseTimer < 30) {
-      if (p1Power || p2Power) this.phaseTimer = 30;
-      return;
-    }
+    const yNow: [number, number] = [this.inputs[0].y, this.inputs[1].y];
+    const xNow: [number, number] = [this.inputs[0].x, this.inputs[1].x];
 
-    if (p1Extra || p2Extra) {
-      this.powerOption = !this.powerOption;
-      this.sound('menu');
+    if (this.phaseTimer >= 4) {
+      if (p1Extra || p2Extra) {
+        this.powerOption = !this.powerOption;
+        this.sound('menu');
+      }
+      const yEdge = (yNow[0] !== 0 && yNow[0] !== this.lastY[0]) ? yNow[0] : (yNow[1] !== 0 && yNow[1] !== this.lastY[1]) ? yNow[1] : 0;
+      if (yEdge !== 0) {
+        this.selection = this.selection === 0 ? 1 : 0;
+        this.sound('menu');
+      }
+      const xEdge = (xNow[0] !== 0 && xNow[0] !== this.lastX[0]) ? xNow[0] : (xNow[1] !== 0 && xNow[1] !== this.lastX[1]) ? xNow[1] : 0;
+      if (xEdge !== 0) {
+        const scores = [5, 10, 15];
+        const dir = xEdge < 0 ? -1 : 1;
+        const next = (scores.indexOf(this.winScore) + dir + scores.length) % scores.length;
+        this.winScore = scores[next];
+        this.sound('menu');
+      }
+      if (p1Power || p2Power) {
+        if (this.powerOption) this.startMatch(false, false);
+        else if (this.selection === 0) this.startMatch(false, true);
+        else this.startMatch(true, false);
+      } else if (this.phaseTimer > 600) {
+        this.startMatch(true, true);
+      }
     }
-    const y = this.inputs[0].y || this.inputs[1].y;
-    if (y !== 0) {
-      const scores = [5, 10, 15];
-      const next = (scores.indexOf(this.winScore) + (y < 0 ? 1 : 2)) % scores.length;
-      this.winScore = scores[next];
-      this.sound('menu');
-    }
-    if (this.inputs[0].x !== 0 || this.inputs[1].x !== 0) {
-      this.selection = this.inputs[0].x < 0 || this.inputs[1].x < 0 ? 0 : 1;
-    }
-    if (p1Power || p2Power) {
-      if (this.powerOption) this.startMatch(false, false);
-      else if (this.selection === 0) this.startMatch(false, true);
-      else this.startMatch(true, false);
-    } else if (this.phaseTimer > 300) {
-      this.startMatch(true, true);
-    }
+    this.lastX = xNow;
+    this.lastY = yNow;
   }
 
   private startMatch(p1Computer: boolean, p2Computer: boolean): void {
@@ -288,119 +298,190 @@ export class Game {
 
   private renderMenu(): void {
     this.renderer.clear();
-    const bg = this.img('bg2');
-    const bgW = bg.element.width;
-    const bgH = bg.element.height;
-    const scroll = this.phaseTimer % bgW;
-    for (let row = 0; row < Math.ceil(H / bgH) + 1; row++) {
-      for (let col = -1; col < Math.ceil(W / bgW) + 1; col++) {
-        const x = col * bgW - scroll;
-        const y = row * bgH - scroll;
-        this.renderer.draw(bg, 0, 0, bgW, bgH, x, y, bgW, bgH);
-      }
-    }
-    const title = this.img('wave');
+    const sky = this.img('sky');
+    const cloud = sky;
+    const cw = 48;
+    const ch = 24;
+    const cx = -((this.phaseTimer * 2) % (W + cw));
+    for (let i = -1; i < 3; i++) this.renderer.draw(cloud, 0, 16, cw, ch, cx + i * (W + cw), 4, cw, ch);
+    const title = this.img('title');
     const tw = title.element.width;
     const th = title.element.height;
-    const zoom = Math.min(this.phaseTimer, 30) / 30;
-    const dw = tw * (0.5 + zoom * 0.5);
-    const dh = th * (0.5 + zoom * 0.5);
-    this.renderer.draw(title, 0, 0, tw, th, NET_X - dw / 2, 44 - dh / 2 + zoom * 20, dw, dh);
-    const subtitle = this.img('player2');
-    const sw2 = subtitle.element.width;
-    const sh2 = subtitle.element.height;
-    const bounce = Math.round(Math.sin((this.phaseTimer % 9) * (Math.PI / 9)) * 10);
-    this.renderer.draw(subtitle, 0, 0, sw2, sh2, NET_X - sw2 / 2, 118 + bounce, sw2, sh2);
+    const bob = Math.round(Math.sin((this.phaseTimer % 18) * (Math.PI / 9)) * 4);
+    this.renderer.draw(title, 0, 0, tw, th, NET_X - tw / 2, 20 + bob, tw, th);
+
+    const c1 = this.img('menuChar1');
+    const c2 = this.img('menuChar2');
+    this.renderer.draw(c1, 0, 0, c1.element.width, c1.element.height, 36, 110, c1.element.width, c1.element.height);
+    this.renderer.draw(c2, 0, 0, c2.element.width, c2.element.height, W - 36 - c2.element.width, 110, c2.element.width, c2.element.height);
+
+    const ctx = this.renderer.ctx;
+    ctx.save();
+    ctx.textAlign = 'center';
+    const items = ['1P vs CPU', 'CPU vs 2P'];
     const cursor = this.img('cursor');
-    for (let i = 0; i < 2; i++) {
-      const isSel = this.selection === i;
-      const pulse = isSel ? this.animTimer : 0;
-      const w = 120 + pulse * 2;
-      const h = 20 + pulse * 2;
+    const pulse = 1 + 0.06 * Math.sin((this.animTimer % 20) * (Math.PI / 10));
+    for (let i = 0; i < items.length; i++) {
+      const selected = this.selection === i;
+      const w = selected ? 120 * pulse : 120;
+      const h = selected ? 28 * pulse : 28;
       const x = NET_X - w / 2;
-      const y = 184 + i * 30 - pulse / 2;
-      const sy = i === 0 ? 0 : 20;
-      this.renderer.draw(cursor, 0, sy, 120, 20, x, y, w, h);
+      const y = 164 + i * 34 - (h - 28) / 2;
+      this.renderer.draw(cursor, 0, i * 28, 120, 28, x, y, w, h);
+      ctx.fillStyle = selected ? '#ffff66' : '#ffffff';
+      ctx.font = selected ? 'bold 14px monospace' : '13px monospace';
+      ctx.fillText(items[i], NET_X, y + h / 2 + 5);
     }
-    const powerBar = this.img('powerBar');
-    this.renderer.draw(
-      powerBar,
-      this.powerOption ? 0 : 40,
-      0,
-      40,
-      24,
-      NET_X - 40,
-      246,
-      80,
-      24,
-    );
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '11px monospace';
+    ctx.fillText(`${this.winScore}점 · ${this.powerOption ? '2P vs 2P' : '1P/2P 대전'}`, NET_X, 240);
+    ctx.font = '9px monospace';
+    ctx.fillStyle = '#cccccc';
+    ctx.fillText('↑/↓ 모드 · ←/→ 점수 · Z/Enter 시작', NET_X, 266);
+    ctx.restore();
+
     const footer = this.img('menuFooter');
-    const fw = footer.element.width;
-    const fh = footer.element.height;
-    this.renderer.draw(footer, 0, 0, fw, fh, NET_X - fw / 2, H - fh, fw, fh);
+    this.renderer.draw(footer, 0, 0, footer.element.width, footer.element.height, NET_X - footer.element.width / 2, H - footer.element.height - 2, footer.element.width, footer.element.height);
+
   }
 
   private renderIntro(): void {
+    this.renderBackground();
+    const ready = this.img('ready');
+    const w = ready.element.width;
+    const h = ready.element.height;
+    const t = Math.min(this.timer, 30);
+    const scale = 0.6 + (t / 30) * 0.6;
+    this.renderer.draw(ready, 0, 0, w, h, NET_X - (w * scale) / 2, 70 - (h * scale) / 2, w * scale, h * scale);
+  }
+
+  private renderBackground(): void {
     this.renderer.clear();
-    const logo = this.img('logo');
-    const iw = logo.element.width;
-    const ih = logo.element.height;
-    const t = Math.min(this.timer, 35);
-    const sw = (iw * t) / 35;
-    const sh = (ih * t) / 35;
-    const dw = sw * 2;
-    const dh = sh * 2;
-    const x = NET_X - dw / 2;
-    const y = 50 + dh / 2;
-    this.renderer.clip(0, 0, W, H);
-    this.renderer.draw(logo, 0, 0, iw, ih, x, y, dw, dh);
-    this.renderer.restore();
+    const sky = this.img('sky');
+
+    // FUN_00404530: tile background from bmp_106
+    // fill rows y=0..0x120 step 16 with 16x16 tiles starting at src (16,0)
+    for (let y = 0; y < 304; y += 16) {
+      for (let x = 0; x < 432; x += 16) {
+        this.renderer.draw(sky, 16, 0, 16, 16, x, y, 16, 16);
+      }
+    }
+    // net strip at y=188 (0xbc) from src (0,48) size 432x24
+    this.renderer.draw(sky, 0, 48, 432, 24, 0, 188, 432, 24);
+
+    // sand rows from y=312 downward by 16 to 248 (0x138 down to >0xe8)
+    for (let y = 312; y > 232; y -= 16) {
+      const sx = y === 248 ? 88 : 0; // transition row
+      for (let x = 0; x < 432; x += 16) {
+        this.renderer.draw(sky, sx, 0, 16, 16, x, y, 16, 16);
+      }
+    }
+    // bottom row at y=264 (0x108): src x varies (40,56,72,...)
+    for (let i = 0; i * 16 < 432; i++) {
+      const sx = (i < 1 ? 0 : i < 26 ? 1 : 2) * 16 + 40; // 40,56,72
+      this.renderer.draw(sky, sx, 0, 16, 16, i * 16, 264, 16, 16);
+    }
+    // net pole: 13 tiles at x=213, from y=(0x22-i)*8, src (32,8/0)
+    for (let i = 0; i < 13; i++) {
+      const sy = i === 12 ? 0 : 8;
+      this.renderer.draw(sky, 32, sy, 8, 8, 213, (34 - i) * 8, 8, 8);
+    }
+
+    // FUN_00404770 clouds: src (0,16) 48x24 scaled/offset per cloud
+    const cloudSrcW = 48;
+    const cloudSrcH = 24;
+    // deterministic-ish cloud positions from animTimer (original used rand; we keep stable motion)
+    const bases = [
+      [20, 20, 1], [90, 60, 1], [170, 15, 2], [260, 50, 1], [340, 30, 2],
+      [60, 90, 1], [140, 110, 1], [220, 80, 2], [310, 100, 1], [390, 70, 1],
+    ];
+    for (let i = 0; i < bases.length; i++) {
+      const speed = bases[i][2];
+      const x = ((bases[i][0] + this.cloudTick * speed) % (W + cloudSrcW)) - cloudSrcW;
+      const y = bases[i][1];
+      this.renderer.draw(sky, 0, 16, cloudSrcW, cloudSrcH, x, y, cloudSrcW, cloudSrcH);
+    }
+
+    // wave: src (104,0) 16x32 tiled across bottom-ish (y around 0x13a-orig; use 248..)
+    const waveY = 280;
+    for (let x = 0; x < 432; x += 16) {
+      this.renderer.draw(sky, 104, 0, 16, 32, x, waveY, 16, 32);
+    }
   }
 
   private renderPlay(): void {
-    this.renderer.clear();
-    const court = this.img('court');
-    const cw = court.element.width;
-    const ch = court.element.height;
-    this.renderer.draw(court, 0, 0, cw, ch, 0, 0, W, (ch * W) / cw);
-    this.renderer.fill('#ffffff', NET_X - 25, 176, 50, 16);
+    this.renderBackground();
+
+    // shadow
     const shadow = this.img('shadow');
     this.renderer.draw(shadow, 0, 0, 32, 8, this.ball.x - 16, 244, 32, 8);
+
+    // players
+    const sheet = this.img('player');
     for (const player of this.players) {
-      const sheet = this.img('player');
-      const cell = player.frame + player.state * 5;
-      const cols = 5;
-      const sx = (cell % cols) * 64;
-      const sy = Math.floor(cell / cols) * 64;
-      const flip = player.state >= 3 && player.state < 5 ? (player.lastDir < 0 ? 1 : 0) : player.side;
+      const frame = Math.max(0, Math.min(4, player.frame));
+      const state = Math.max(0, Math.min(6, player.state));
+      const cell = state * 5 + frame;
+      const sx = (cell % 5) * 64;
+      const sy = Math.floor(cell / 5) * 64;
       const dx = player.x - 32;
       const dy = player.y - 32;
+      const flip = player.side === 1; // sprites face right by default; P2 must face left
       if (flip) {
-        this.renderer.clip(dx, dy, 64, 64);
-        this.renderer.draw(sheet, sx, sy, 64, 64, dx + 64, dy, -64, 64);
-        this.renderer.restore();
+        this.renderer.ctx.save();
+        this.renderer.ctx.translate(dx + 64, dy);
+        this.renderer.ctx.scale(-1, 1);
+        this.renderer.draw(sheet, sx, sy, 64, 64, 0, 0, 64, 64);
+        this.renderer.ctx.restore();
       } else {
         this.renderer.draw(sheet, sx, sy, 64, 64, dx, dy, 64, 64);
       }
     }
-    const ballImg = this.img('ball');
-    const frame = Math.min(this.ball.frame, 7);
-    const bx = (frame % 5) * 40;
-    const by = Math.floor(frame / 5) * 40;
-    this.renderer.draw(ballImg, bx, by, 40, 40, this.ball.x - 20, this.ball.y - 20, 40, 40);
+
+    // ball (bmp_104: 200x80, 40x40 frames, 5 per row x 2 rows)
+    const ball = this.img('ball');
+    const bFrame = ((this.ball.frame % 10) + 10) % 10;
+    const bx = (bFrame % 5) * 40;
+    const by = Math.floor(bFrame / 5) * 40;
+    if (this.ball.trailSize > 0) {
+      const ctx = this.renderer.ctx as CanvasRenderingContext2D;
+      ctx.save();
+      ctx.globalAlpha = 0.2;
+      this.renderer.draw(ball, bx, by, 40, 40, this.ball.trailX - 20, this.ball.trailY - 20, 40, 40);
+      ctx.restore();
+    }
+    this.renderer.draw(ball, bx, by, 40, 40, this.ball.x - 20, this.ball.y - 20, 40, 40);
+
     this.renderScore();
+
+    if (this.state === 'gameEnd') {
+      const ctx = this.renderer.ctx as CanvasRenderingContext2D;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(0, 120, W, 40);
+      ctx.fillStyle = '#fff';
+      ctx.font = '16px monospace';
+      ctx.textAlign = 'center';
+      const msg = this.p1Score > this.p2Score ? 'P1 WIN' : 'P2 WIN';
+      ctx.fillText(msg, NET_X, 146);
+      ctx.restore();
+    }
   }
 
   private renderScore(): void {
     const digits = this.img('digits');
+    // digits sheet: 10 digits, 32x32 each horizontally (bmp_123 is 320x32 but resource says 10 chars 20px in original; use actual image width)
+    const dw = digits.element.width / 10;
+    const dh = digits.element.height;
     const drawNumber = (n: number, x: number, y: number) => {
       const s = String(n);
       for (let i = 0; i < s.length; i++) {
         const d = s.charCodeAt(i) - 48;
-        this.renderer.draw(digits, d * 32, 0, 32, 32, x + i * 32, y, 32, 32);
+        if (d < 0 || d > 9) continue;
+        this.renderer.draw(digits, d * dw, 0, dw, dh, x + i * dw, y, dw, dh);
       }
     };
-    drawNumber(this.p1Score, 32, 20);
-    drawNumber(this.p2Score, W - 64, 20);
+    drawNumber(this.p1Score, 14, 10);
+    drawNumber(this.p2Score, W - 14 - String(this.p2Score).length * dw, 10);
   }
 }
