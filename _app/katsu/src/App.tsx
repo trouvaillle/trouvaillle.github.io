@@ -85,7 +85,15 @@ export default function App() {
   }, []);
 
   const setTouch = (bit: number, down: boolean): void => {
-    p1Ref.current?.setVirtual(bit, down);
+    const snap = gameRef.current?.snapshot();
+    // Menu always uses P1 input.
+    if (!snap || snap.state === 'menu') {
+      p1Ref.current?.setVirtual(bit, down);
+      return;
+    }
+    // Route touch to the human-controlled side(s).
+    if (!snap.p1Computer) p1Ref.current?.setVirtual(bit, down);
+    if (!snap.p2Computer) p2Ref.current?.setVirtual(bit, down);
   };
 
   return (
@@ -124,6 +132,9 @@ export default function App() {
                 setTouch(b.bit, false);
               }}
               onPointerCancel={() => setTouch(b.bit, false)}
+              onPointerLeave={(e) => {
+                if (e.buttons === 0) setTouch(b.bit, false);
+              }}
             >
               {b.label}
             </button>

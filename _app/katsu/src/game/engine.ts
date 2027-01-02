@@ -60,11 +60,11 @@ export class Game {
   private p1Score = 0;
   private p2Score = 0;
   private serveSide = 0;
-  private selection = 0;
+  private selection = 1;
   private winScore = 15;
   private powerOption = false;
-  private p1Computer = false;
-  private p2Computer = true;
+  private p1Computer = true;
+  private p2Computer = false;
   private animTimer = 0;
   private phaseTimer = 0;
   private state: GameState = 'menu';
@@ -95,7 +95,7 @@ export class Game {
       images.set(key, get(key));
     }
     this.images = images;
-    this.players = [createPlayer(0, false), createPlayer(1, true)];
+    this.players = [createPlayer(0, this.p1Computer), createPlayer(1, this.p2Computer)];
     this.ball = createBall(this.serveSide);
     this.tickTimer = window.setInterval(() => this.tick(), 40);
   }
@@ -299,50 +299,55 @@ export class Game {
   private renderMenu(): void {
     this.renderer.clear();
     const sky = this.img('sky');
-    const cloud = sky;
-    const cw = 48;
-    const ch = 24;
-    const cx = -((this.phaseTimer * 2) % (W + cw));
-    for (let i = -1; i < 3; i++) this.renderer.draw(cloud, 0, 16, cw, ch, cx + i * (W + cw), 4, cw, ch);
+
+    // sky backdrop like FUN_00405ca0 (blue sky + drifting clouds)
+    const mctx = this.renderer.ctx;
+    mctx.fillStyle = '#8080ff';
+    mctx.fillRect(0, 0, W, H);
+    for (let y = 0; y < H; y += 16) {
+      for (let x = 0; x < W; x += 16) {
+        this.renderer.draw(sky, 16, 0, 16, 16, x, y, 16, 16);
+      }
+    }
+    mctx.fillStyle = 'rgba(128, 128, 255, 0.72)';
+    mctx.fillRect(0, 0, W, H);
+    const cx = -((this.phaseTimer * 2) % (W + 48));
+    for (let i = -1; i < 3; i++) {
+      this.renderer.draw(sky, 0, 16, 48, 24, cx + i * (W + 48), 8, 48, 24);
+    }
+
     const title = this.img('title');
-    const tw = title.element.width;
-    const th = title.element.height;
     const bob = Math.round(Math.sin((this.phaseTimer % 18) * (Math.PI / 9)) * 4);
-    this.renderer.draw(title, 0, 0, tw, th, NET_X - tw / 2, 20 + bob, tw, th);
+    // FUN_00405d50: title grows in then pulses; approximate by scaled draw
+    const tw = Math.floor(title.element.width * 0.85);
+    const th = Math.floor(title.element.height * 0.85);
+    this.renderer.draw(title, 0, 0, title.element.width, title.element.height, 100, 42 + bob, tw, th);
 
     const c1 = this.img('menuChar1');
     const c2 = this.img('menuChar2');
-    this.renderer.draw(c1, 0, 0, c1.element.width, c1.element.height, 36, 110, c1.element.width, c1.element.height);
-    this.renderer.draw(c2, 0, 0, c2.element.width, c2.element.height, W - 36 - c2.element.width, 110, c2.element.width, c2.element.height);
+    this.renderer.draw(c1, 0, 0, c1.element.width, c1.element.height, 16, 122, c1.element.width, c1.element.height);
+    this.renderer.draw(c2, 0, 0, c2.element.width, c2.element.height, W - c2.element.width - 16, 116, c2.element.width, c2.element.height);
 
-    const ctx = this.renderer.ctx;
-    ctx.save();
-    ctx.textAlign = 'center';
-    const items = ['1P vs CPU', 'CPU vs 2P'];
+    // FUN_00405ec0: menu item sprites (bmp_125 has 2 rows) with selected one slightly larger
     const cursor = this.img('cursor');
-    const pulse = 1 + 0.06 * Math.sin((this.animTimer % 20) * (Math.PI / 10));
-    for (let i = 0; i < items.length; i++) {
+    for (let i = 0; i < 2; i++) {
       const selected = this.selection === i;
-      const w = selected ? 120 * pulse : 120;
-      const h = selected ? 28 * pulse : 28;
-      const x = NET_X - w / 2;
-      const y = 164 + i * 34 - (h - 28) / 2;
-      this.renderer.draw(cursor, 0, i * 28, 120, 28, x, y, w, h);
-      ctx.fillStyle = selected ? '#ffff66' : '#ffffff';
-      ctx.font = selected ? 'bold 14px monospace' : '13px monospace';
-      ctx.fillText(items[i], NET_X, y + h / 2 + 5);
+      const sw = 120;
+      const sh = 28;
+      const scale = selected ? 1 + Math.min(this.phaseTimer, 10) * 0.01 + 0.05 * Math.sin((this.animTimer % 20) * (Math.PI / 10)) : 1;
+      const dw = Math.round(sw * scale);
+      const dh = Math.round(sh * scale);
+      const x = NET_X - dw / 2;
+      const y = 176 + i * 30 - (dh - sh) / 2;
+      this.renderer.draw(cursor, 0, i * 28, sw, sh, x, y, dw, dh);
     }
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '11px monospace';
-    ctx.fillText(`${this.winScore}점 · ${this.powerOption ? '2P vs 2P' : '1P/2P 대전'}`, NET_X, 240);
-    ctx.font = '9px monospace';
-    ctx.fillStyle = '#cccccc';
-    ctx.fillText('↑/↓ 모드 · ←/→ 점수 · Z/Enter 시작', NET_X, 266);
-    ctx.restore();
+
+    // FUN_00405b70: option subtext appears below menu (bmp_122/bmp_124)
+    const sub = this.selection === 0 ? this.img('menuItem') : this.img('menuText1');
+    this.renderer.draw(sub, 0, 0, sub.element.width, sub.element.height, 172, 248, sub.element.width, sub.element.height);
 
     const footer = this.img('menuFooter');
     this.renderer.draw(footer, 0, 0, footer.element.width, footer.element.height, NET_X - footer.element.width / 2, H - footer.element.height - 2, footer.element.width, footer.element.height);
-
   }
 
   private renderIntro(): void {
@@ -359,38 +364,42 @@ export class Game {
     this.renderer.clear();
     const sky = this.img('sky');
 
-    // FUN_00404530: tile background from bmp_106
-    // fill rows y=0..0x120 step 16 with 16x16 tiles starting at src (16,0)
-    for (let y = 0; y < 304; y += 16) {
+    const ctx = this.renderer.ctx;
+
+    // Sky (top): blue sky from original 16-color palette + drifting clouds
+    ctx.fillStyle = '#8080ff';
+    ctx.fillRect(0, 0, W, 188);
+    for (let y = 0; y < 188; y += 16) {
       for (let x = 0; x < 432; x += 16) {
         this.renderer.draw(sky, 16, 0, 16, 16, x, y, 16, 16);
       }
     }
-    // net strip at y=188 (0xbc) from src (0,48) size 432x24
-    this.renderer.draw(sky, 0, 48, 432, 24, 0, 188, 432, 24);
+    ctx.fillStyle = 'rgba(128, 128, 255, 0.72)';
+    ctx.fillRect(0, 0, W, 188);
 
-    // sand rows from y=312 downward by 16 to 248 (0x138 down to >0xe8)
-    for (let y = 312; y > 232; y -= 16) {
-      const sx = y === 248 ? 88 : 0; // transition row
+    // Mountains / horizon behind the court (bmp_106 mid strip, FUN_00404530)
+    this.renderer.draw(sky, 0, 48, 432, 64, 0, 176, 432, 64);
+
+    // Sand court (bright yellow tile from bmp_106 top-left)
+    for (let y = 240; y < H; y += 16) {
       for (let x = 0; x < 432; x += 16) {
-        this.renderer.draw(sky, sx, 0, 16, 16, x, y, 16, 16);
+        this.renderer.draw(sky, 0, 0, 16, 16, x, y, 16, 16);
       }
     }
-    // bottom row at y=264 (0x108): src x varies (40,56,72,...)
     for (let i = 0; i * 16 < 432; i++) {
-      const sx = (i < 1 ? 0 : i < 26 ? 1 : 2) * 16 + 40; // 40,56,72
-      this.renderer.draw(sky, sx, 0, 16, 16, i * 16, 264, 16, 16);
+      const sx = i === 0 ? 40 : i === 26 ? 56 : 72;
+      this.renderer.draw(sky, sx, 0, 16, 16, i * 16, 288, 16, 16);
     }
-    // net pole: 13 tiles at x=213, from y=(0x22-i)*8, src (32,8/0)
+
+    // Net pole
     for (let i = 0; i < 13; i++) {
       const sy = i === 12 ? 0 : 8;
       this.renderer.draw(sky, 32, sy, 8, 8, 213, (34 - i) * 8, 8, 8);
     }
 
-    // FUN_00404770 clouds: src (0,16) 48x24 scaled/offset per cloud
+    // clouds (FUN_00404770): src (0,16) 48x24
     const cloudSrcW = 48;
     const cloudSrcH = 24;
-    // deterministic-ish cloud positions from animTimer (original used rand; we keep stable motion)
     const bases = [
       [20, 20, 1], [90, 60, 1], [170, 15, 2], [260, 50, 1], [340, 30, 2],
       [60, 90, 1], [140, 110, 1], [220, 80, 2], [310, 100, 1], [390, 70, 1],
@@ -400,12 +409,6 @@ export class Game {
       const x = ((bases[i][0] + this.cloudTick * speed) % (W + cloudSrcW)) - cloudSrcW;
       const y = bases[i][1];
       this.renderer.draw(sky, 0, 16, cloudSrcW, cloudSrcH, x, y, cloudSrcW, cloudSrcH);
-    }
-
-    // wave: src (104,0) 16x32 tiled across bottom-ish (y around 0x13a-orig; use 248..)
-    const waveY = 280;
-    for (let x = 0; x < 432; x += 16) {
-      this.renderer.draw(sky, 104, 0, 16, 32, x, waveY, 16, 32);
     }
   }
 
