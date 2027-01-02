@@ -131,34 +131,29 @@ export function resetBall(ball: Ball, serve: number): void {
   ball.spin = 0;
 }
 
-function simulateBall(
+// FUN_00402870: simulate the ball after a power hit for a given direction/power.
+function simulatePowerLanding(
   x: number,
   y: number,
-  vx: number,
   vy: number,
   powerDir: number,
   powerY: number,
 ): number {
-  const s = sign(x - HALF_WIDTH);
-  vx = s * (abs(powerDir) + 1) * 10;
-  vy = sign(vy) * powerY * 2;
+  const s = x < HALF_WIDTH ? -1 : x > HALF_WIDTH - 1 ? 1 : 0;
+  let vx = s * (powerDir + 1) * 10;
+  let curVy = sign(vy) * powerY * 2;
   for (;;) {
     if ((x - BALL_RADIUS + vx < 0) || (GROUND_WIDTH - 20 < x - BALL_RADIUS + vx)) {
       vx = -vx;
     }
-    if (y + vy - BALL_RADIUS < -BALL_RADIUS) vy = 1;
-    const dx = abs(x - HALF_WIDTH);
-    if (dx < NET_HALF_WIDTH && y > NET_TOP_Y) {
-      if (y < NET_BOTTOM_Y + 1) {
-        if (vy >= 1) vy = -vy;
-      } else {
-        if (vy > 0) vy = -vy;
-      }
+    if (y + curVy - BALL_RADIUS < -BALL_RADIUS) curVy = 1;
+    if (abs(x - HALF_WIDTH) < NET_HALF_WIDTH && y > NET_TOP_Y && curVy > 0) {
+      curVy = -curVy;
     }
-    y += vy;
+    y += curVy;
     if (y > BALL_GROUND_Y) return x;
     x += vx;
-    vy += 1;
+    curVy += 1;
   }
 }
 
@@ -271,30 +266,19 @@ export function hitBall(
   ball.landingX = expectedLandingX(ball);
 }
 
-function choosePowerHit(player: Player, ball: Ball, input: PikaInput): boolean {
-  const even = (rand() & 1) === 0;
+// FUN_00402630: look for a power-hit direction/vertical power that lands away from the player.
+function findPowerHit(player: Player, ball: Ball, input: PikaInput): boolean {
   const ownBase = player.side * 216;
   const farBase = player.side * 432 + 216;
-  if (even) {
-    for (let dir = 1; dir >= -1; dir--) {
-      for (let p = -1; p <= 1; p++) {
-        const predicted = simulateBall(ball.x, ball.y, ball.vx, ball.vy, dir, p);
-        if ((predicted <= ownBase || farBase <= predicted) && abs(player.x - predicted) > 64) {
-          input.x = dir;
-          input.y = p;
-          return true;
-        }
-      }
-    }
-  } else {
-    for (let dir = 1; dir >= -1; dir--) {
-      for (let p = 1; p >= -1; p--) {
-        const predicted = simulateBall(ball.x, ball.y, ball.vx, ball.vy, dir, p);
-        if ((predicted <= ownBase || farBase <= predicted) && abs(player.x - predicted) > 64) {
-          input.x = dir;
-          input.y = p;
-          return true;
-        }
+  const reverse = (rand() & 1) === 1;
+  for (let dir = 1; dir >= -1; dir--) {
+    for (let step = 0; step < 3; step++) {
+      const p = reverse ? 1 - step : step - 1;
+      const predicted = simulatePowerLanding(ball.x, ball.y, ball.vy, dir, p);
+      if ((predicted <= ownBase || farBase <= predicted) && abs(player.x - predicted) > 64) {
+        input.x = dir;
+        input.y = p;
+        return true;
       }
     }
   }
@@ -348,10 +332,12 @@ function predictDirection(player: Player, ball: Ball, input: PikaInput): void {
     if (
       abs(player.x - ball.x) < 48 &&
       abs(player.y - ball.y) < 48 &&
-      choosePowerHit(player, ball, input) &&
-      input.y !== -1
+      findPowerHit(player, ball, input) &&
+      abs(player.x - ball.x) < 80
     ) {
+      // FUN_00402360: jump + power spike with the simulated direction.
       input.y = -1;
+      input.power = 1;
     }
   }
 }

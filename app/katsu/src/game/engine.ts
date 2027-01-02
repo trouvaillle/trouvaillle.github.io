@@ -28,6 +28,7 @@ export interface GameSnapshot {
   p2Computer: boolean;
   powerOption: boolean;
   winScore: number;
+  optionsOpen: boolean;
 }
 
 const imageKeys = {
@@ -35,11 +36,11 @@ const imageKeys = {
   ball: 'ball',
   shadow: 'shadow',
   player: 'player',
-  menuLogo: 'menuLogo',
   digits: 'digits',
   title: 'title',
   ready: 'ready',
-  menuChar1: 'menuChar1',
+  beachTitle: 'beachTitle',
+  tile: 'tile',
   menuChar2: 'menuChar2',
   menuItem: 'menuItem',
   cursor: 'cursor',
@@ -71,10 +72,15 @@ export class Game {
   private timer = 0;
   private demoTimer = 0;
   private cloudTick = 0;
+  private tileScroll = 0;
+  private optionsOpen = false;
+  private optionSelection = 0;
   private prevPower: [boolean, boolean] = [false, false];
   private prevExtra: [boolean, boolean] = [false, false];
   private lastX: [number, number] = [0, 0];
   private lastY: [number, number] = [0, 0];
+  private edgePower: [boolean, boolean] = [false, false];
+  private edgeExtra: [boolean, boolean] = [false, false];
   private onChange: (snapshot: GameSnapshot) => void;
   private images: Images | null = null;
 
@@ -125,6 +131,7 @@ export class Game {
       p2Computer: this.p2Computer,
       powerOption: this.powerOption,
       winScore: this.winScore,
+      optionsOpen: this.optionsOpen,
     };
   }
 
@@ -140,9 +147,65 @@ export class Game {
     return now && !prev;
   }
 
+  private edgeDir(axis: 'x' | 'y'): number {
+    const last = axis === 'x' ? this.lastX : this.lastY;
+    const now: [number, number] = [this.inputs[0][axis], this.inputs[1][axis]];
+    const edge = (now[0] !== 0 && now[0] !== last[0]) ? now[0]
+      : (now[1] !== 0 && now[1] !== last[1]) ? now[1] : 0;
+    if (axis === 'x') this.lastX = now;
+    else this.lastY = now;
+    return edge;
+  }
+
   private tick(): void {
     this.animTimer = (this.animTimer + 1) % 40;
     this.cloudTick += 1;
+    this.tileScroll = (this.tileScroll + 2) % 104;
+    this.edgePower = [this.pressed(0, 'power'), this.pressed(1, 'power')];
+    this.edgeExtra = [this.pressed(0, 'extra'), this.pressed(1, 'extra')];
+
+    const extraPressed = this.edgeExtra[0] || this.edgeExtra[1];
+    const powerPressed = this.edgePower[0] || this.edgePower[1];
+
+    if (this.optionsOpen) {
+      // Pause the game while the option panel is open.
+      const yEdge = this.edgeDir('y');
+      this.edgeDir('x');
+      if (extraPressed) {
+        this.optionsOpen = false;
+        this.sound('menu');
+      } else if (yEdge !== 0) {
+        this.optionSelection = (this.optionSelection + (yEdge < 0 ? -1 : 1) + 3) % 3;
+        this.sound('menu');
+      } else if (powerPressed) {
+        if (this.optionSelection === 0) {
+          this.resetToBeginning();
+        } else if (this.optionSelection === 1) {
+          this.powerOption = !this.powerOption;
+          this.optionsOpen = false;
+          this.sound('menu');
+        } else {
+          this.optionsOpen = false;
+          this.sound('menu');
+        }
+      }
+      this.render();
+      this.onChange(this.snapshot());
+      return;
+    }
+
+    if (extraPressed && this.state !== 'menu') {
+      // "옵션" key opens the option panel during a match as well.
+      this.optionsOpen = true;
+      this.optionSelection = 0;
+      this.lastX = [0, 0];
+      this.lastY = [0, 0];
+      this.sound('menu');
+      this.render();
+      this.onChange(this.snapshot());
+      return;
+    }
+
     switch (this.state) {
       case 'menu':
         this.tickMenu();
@@ -167,33 +230,31 @@ export class Game {
   private tickMenu(): void {
     this.phaseTimer += 1;
     this.timer = this.phaseTimer;
-    const p1Power = this.pressed(0, 'power');
-    const p2Power = this.pressed(1, 'power');
-    const p1Extra = this.pressed(0, 'extra');
-    const p2Extra = this.pressed(1, 'extra');
+    const p1Power = this.edgePower[0];
+    const p2Power = this.edgePower[1];
+    const p1Extra = this.edgeExtra[0];
+    const p2Extra = this.edgeExtra[1];
 
-    const yNow: [number, number] = [this.inputs[0].y, this.inputs[1].y];
-    const xNow: [number, number] = [this.inputs[0].x, this.inputs[1].x];
+    const yEdge = this.edgeDir('y');
+    const xEdge = this.edgeDir('x');
 
     if (this.phaseTimer >= 4) {
       if (p1Extra || p2Extra) {
-        this.powerOption = !this.powerOption;
+        this.optionsOpen = true;
+        this.optionSelection = 0;
+        this.lastX = [0, 0];
+        this.lastY = [0, 0];
         this.sound('menu');
-      }
-      const yEdge = (yNow[0] !== 0 && yNow[0] !== this.lastY[0]) ? yNow[0] : (yNow[1] !== 0 && yNow[1] !== this.lastY[1]) ? yNow[1] : 0;
-      if (yEdge !== 0) {
+      } else if (yEdge !== 0) {
         this.selection = this.selection === 0 ? 1 : 0;
         this.sound('menu');
-      }
-      const xEdge = (xNow[0] !== 0 && xNow[0] !== this.lastX[0]) ? xNow[0] : (xNow[1] !== 0 && xNow[1] !== this.lastX[1]) ? xNow[1] : 0;
-      if (xEdge !== 0) {
+      } else if (xEdge !== 0) {
         const scores = [5, 10, 15];
         const dir = xEdge < 0 ? -1 : 1;
         const next = (scores.indexOf(this.winScore) + dir + scores.length) % scores.length;
         this.winScore = scores[next];
         this.sound('menu');
-      }
-      if (p1Power || p2Power) {
+      } else if (p1Power || p2Power) {
         if (this.powerOption) this.startMatch(false, false);
         else if (this.selection === 0) this.startMatch(false, true);
         else this.startMatch(true, false);
@@ -201,8 +262,32 @@ export class Game {
         this.startMatch(true, true);
       }
     }
-    this.lastX = xNow;
-    this.lastY = yNow;
+  }
+
+  private resetToBeginning(): void {
+    this.state = 'menu';
+    this.phaseTimer = 0;
+    this.timer = 0;
+    this.animTimer = 0;
+    this.cloudTick = 0;
+    this.tileScroll = 0;
+    this.selection = 1;
+    this.winScore = 15;
+    this.powerOption = false;
+    this.p1Computer = true;
+    this.p2Computer = false;
+    this.p1Score = 0;
+    this.p2Score = 0;
+    this.serveSide = 0;
+    this.demoTimer = 0;
+    this.optionsOpen = false;
+    this.optionSelection = 0;
+    this.lastX = [0, 0];
+    this.lastY = [0, 0];
+    this.prevPower = [this.inputs[0].power === 1, this.inputs[1].power === 1];
+    this.prevExtra = [this.inputs[0].extra === 1, this.inputs[1].extra === 1];
+    this.players = [createPlayer(0, this.p1Computer), createPlayer(1, this.p2Computer)];
+    this.ball = createBall(this.serveSide);
   }
 
   private startMatch(p1Computer: boolean, p2Computer: boolean): void {
@@ -260,7 +345,7 @@ export class Game {
 
   private tickGameEnd(): void {
     this.timer += 1;
-    if (this.timer > 210 || (this.timer > 70 && (this.pressed(0, 'power') || this.pressed(1, 'power')))) {
+    if (this.timer > 210 || (this.timer > 70 && (this.edgePower[0] || this.edgePower[1]))) {
       this.state = 'menu';
       this.phaseTimer = 0;
       this.timer = 0;
@@ -289,6 +374,33 @@ export class Game {
         this.renderPlay();
         break;
     }
+    if (this.optionsOpen) this.renderOptions();
+  }
+
+  private renderOptions(): void {
+    const ctx = this.renderer.ctx;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#202080';
+    ctx.fillRect(56, 56, W - 112, 184);
+    ctx.strokeStyle = '#ffff00';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(56, 56, W - 112, 184);
+    ctx.fillStyle = '#ffff00';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('옵션', NET_X, 88);
+    const items = [
+      '처음으로',
+      this.powerOption ? '2P 대전: 켜짐' : '2P 대전: 꺼짐',
+      '돌아가기',
+    ];
+    for (let i = 0; i < items.length; i++) {
+      ctx.fillStyle = this.optionSelection === i ? '#ffff00' : '#ffffff';
+      ctx.fillText((this.optionSelection === i ? '▶ ' : '  ') + items[i], NET_X, 126 + i * 34);
+    }
+    ctx.restore();
   }
 
   private img(key: keyof typeof imageKeys): ImageSource {
@@ -298,35 +410,38 @@ export class Game {
 
   private renderMenu(): void {
     this.renderer.clear();
-    const sky = this.img('sky');
+    const tile = this.img('tile');
+    const ts = 104;
 
-    // sky backdrop like FUN_00405ca0 (blue sky + drifting clouds)
+    // FUN_00405ca0: Pikachu tiles repeat like a checkerboard and scroll toward the top-left.
     const mctx = this.renderer.ctx;
     mctx.fillStyle = '#8080ff';
     mctx.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += 16) {
-      for (let x = 0; x < W; x += 16) {
-        this.renderer.draw(sky, 16, 0, 16, 16, x, y, 16, 16);
+    for (let row = -1; row * ts - this.tileScroll < H + ts; row++) {
+      for (let col = -1; col * ts - this.tileScroll < W + ts; col++) {
+        this.renderer.draw(tile, 0, 0, ts, ts, col * ts - this.tileScroll, row * ts - this.tileScroll, ts, ts);
       }
     }
-    mctx.fillStyle = 'rgba(128, 128, 255, 0.72)';
-    mctx.fillRect(0, 0, W, H);
-    const cx = -((this.phaseTimer * 2) % (W + 48));
-    for (let i = -1; i < 3; i++) {
-      this.renderer.draw(sky, 0, 16, 48, 24, cx + i * (W + 48), 8, 48, 24);
-    }
+
+    // FUN_00405b70: "비치발리볼~" lettering and cyan title at fixed positions.
+    const beach = this.img('beachTitle');
+    this.renderer.draw(beach, 0, 0, beach.element.width, beach.element.height, 140, 80, beach.element.width, beach.element.height);
 
     const title = this.img('title');
-    const bob = Math.round(Math.sin((this.phaseTimer % 18) * (Math.PI / 9)) * 4);
-    // FUN_00405d50: title grows in then pulses; approximate by scaled draw
-    const tw = Math.floor(title.element.width * 0.85);
-    const th = Math.floor(title.element.height * 0.85);
-    this.renderer.draw(title, 0, 0, title.element.width, title.element.height, 100, 42 + bob, tw, th);
+    this.renderer.draw(title, 0, 0, title.element.width, title.element.height, 170, 40, title.element.width, title.element.height);
 
-    const c1 = this.img('menuChar1');
+    // FUN_00405d50: "READY?" sprite pops in at (100, 70) and pulses.
+    const ready = this.img('ready');
+    const rw = ready.element.width;
+    const rh = ready.element.height;
+    const pulse = [20, 22, 25, 27, 30, 27, 25, 22, 20][this.animTimer % 9] / 30;
+    const rScale = this.phaseTimer < 30 ? Math.min(this.phaseTimer / 30, 1) : pulse;
+    if (rScale > 0) {
+      this.renderer.draw(ready, 0, 0, rw, rh, 100 - (rw * rScale) / 2, 70 - (rh * rScale) / 2, rw * rScale, rh * rScale);
+    }
+
     const c2 = this.img('menuChar2');
-    this.renderer.draw(c1, 0, 0, c1.element.width, c1.element.height, 16, 122, c1.element.width, c1.element.height);
-    this.renderer.draw(c2, 0, 0, c2.element.width, c2.element.height, W - c2.element.width - 16, 116, c2.element.width, c2.element.height);
+    this.renderer.draw(c2, 0, 0, c2.element.width, c2.element.height, W - c2.element.width - 12, 168, c2.element.width, c2.element.height);
 
     // FUN_00405ec0: menu item sprites (bmp_125 has 2 rows) with selected one slightly larger
     const cursor = this.img('cursor');
@@ -337,7 +452,7 @@ export class Game {
       const scale = selected ? 1 + Math.min(this.phaseTimer, 10) * 0.01 + 0.05 * Math.sin((this.animTimer % 20) * (Math.PI / 10)) : 1;
       const dw = Math.round(sw * scale);
       const dh = Math.round(sh * scale);
-      const x = NET_X - dw / 2;
+      const x = NET_X - dw / 2 - 36;
       const y = 176 + i * 30 - (dh - sh) / 2;
       this.renderer.draw(cursor, 0, i * 28, sw, sh, x, y, dw, dh);
     }
@@ -352,12 +467,13 @@ export class Game {
 
   private renderIntro(): void {
     this.renderBackground();
+    // "READY?" sprite (bmp_113) scales in at the start of a match.
     const ready = this.img('ready');
     const w = ready.element.width;
     const h = ready.element.height;
     const t = Math.min(this.timer, 30);
-    const scale = 0.6 + (t / 30) * 0.6;
-    this.renderer.draw(ready, 0, 0, w, h, NET_X - (w * scale) / 2, 70 - (h * scale) / 2, w * scale, h * scale);
+    const scale = 0.3 + (t / 30) * 0.7;
+    this.renderer.draw(ready, 0, 0, w, h, NET_X - (w * scale) / 2, 92 - (h * scale) / 2, w * scale, h * scale);
   }
 
   private renderBackground(): void {

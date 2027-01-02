@@ -36,19 +36,6 @@ html, body, #root {
   object-fit: contain;
   image-rendering: pixelated;
 }
-.hud {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  font-size: 12px;
-  background: rgba(0, 0, 0, 0.7);
-  padding: 4px 6px;
-  border-radius: 3px;
-  pointer-events: none;
-}
-.state {
-  margin-left: 24px;
-}
 .touch-controls {
   display: none;
   position: absolute;
@@ -79,11 +66,6 @@ html, body, #root {
 }
 .touch__power {
   background: rgba(220, 40, 40, 0.6);
-}
-.hint {
-  margin-top: 2px;
-  font-size: 10px;
-  opacity: 0.8;
 }
 @media (pointer: coarse), (max-width: 700px) {
   .touch-controls {

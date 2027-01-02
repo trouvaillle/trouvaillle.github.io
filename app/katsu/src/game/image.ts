@@ -4,11 +4,11 @@ export const imagePaths: Record<string, string> = {
   player: '/app/katsu/images/bmp_103.png',
   ball: '/app/katsu/images/bmp_104.png',
   sky: '/app/katsu/images/bmp_106.png',
-  menuLogo: '/app/katsu/images/bmp_113.png',
+  ready: '/app/katsu/images/bmp_113.png',
   shadow: '/app/katsu/images/bmp_114.png',
   title: '/app/katsu/images/bmp_115.png',
-  ready: '/app/katsu/images/bmp_119.png',
-  menuChar1: '/app/katsu/images/bmp_120.png',
+  beachTitle: '/app/katsu/images/bmp_119.png',
+  tile: '/app/katsu/images/bmp_120.png',
   menuChar2: '/app/katsu/images/bmp_121.png',
   menuItem: '/app/katsu/images/bmp_122.png',
   digits: '/app/katsu/images/bmp_123.png',
@@ -18,7 +18,7 @@ export const imagePaths: Record<string, string> = {
   vshape: '/app/katsu/images/bmp_131.png',
 };
 
-const redKeyImages = new Set(['ready']);
+const redKeyImages = new Set(['beachTitle']);
 
 let images = new Map<string, ImageSource>();
 let ready = Promise.resolve();
