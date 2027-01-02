@@ -43,9 +43,26 @@ html, body, #root {
   right: 0;
   bottom: 12px;
   padding: 0 12px;
-  justify-content: space-between;
-  align-items: flex-end;
   pointer-events: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: end;
+  gap: 8px;
+}
+.touch-cluster {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+  justify-content: center;
+}
+.touch-cluster--left {
+  justify-content: flex-start;
+}
+.touch-cluster--right {
+  justify-content: flex-end;
+}
+.touch-cluster--center {
+  justify-content: center;
 }
 .touch {
   pointer-events: auto;
@@ -58,6 +75,9 @@ html, body, #root {
   font-size: 13px;
   touch-action: none;
   user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .touch__left,
 .touch__right {
@@ -67,8 +87,11 @@ html, body, #root {
 .touch__power {
   background: rgba(220, 40, 40, 0.6);
 }
+.touch__extra {
+  background: rgba(60, 120, 60, 0.7);
+}
 @media (pointer: coarse), (max-width: 700px) {
   .touch-controls {
-    display: flex;
+    display: grid;
   }
 }

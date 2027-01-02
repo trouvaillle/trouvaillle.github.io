@@ -210,6 +210,11 @@ export function updateBall(ball: Ball, events?: EngineEvents): boolean {
     }
   }
 
+  // FUN_00402ee0: shrink afterimage by 2 each tick until it vanishes.
+  if (ball.trailSize > 0) {
+    ball.trailSize = Math.max(0, ball.trailSize - 2);
+  }
+
   ball.y = (ball.y + ball.vy) | 0;
   if (ball.y > BALL_GROUND_Y) {
     ball.vy = -ball.vy;

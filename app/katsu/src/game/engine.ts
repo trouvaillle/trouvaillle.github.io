@@ -443,18 +443,20 @@ export class Game {
     const c2 = this.img('menuChar2');
     this.renderer.draw(c2, 0, 0, c2.element.width, c2.element.height, W - c2.element.width - 12, 168, c2.element.width, c2.element.height);
 
-    // FUN_00405ec0: menu item sprites (bmp_125 has 2 rows) with selected one slightly larger
+    // FUN_00405ec0: "혼자서" (y=0..20) and "둘이서" (y=20..40), 120x20 each.
+    // bmp_125's bottom strip (y=40..56) is a separate graphic, not part of either label.
     const cursor = this.img('cursor');
+    const sw = 120;
+    const sh = 20;
     for (let i = 0; i < 2; i++) {
       const selected = this.selection === i;
-      const sw = 120;
-      const sh = 28;
-      const scale = selected ? 1 + Math.min(this.phaseTimer, 10) * 0.01 + 0.05 * Math.sin((this.animTimer % 20) * (Math.PI / 10)) : 1;
-      const dw = Math.round(sw * scale);
-      const dh = Math.round(sh * scale);
-      const x = NET_X - dw / 2 - 36;
-      const y = 176 + i * 30 - (dh - sh) / 2;
-      this.renderer.draw(cursor, 0, i * 28, sw, sh, x, y, dw, dh);
+      const grow = selected ? Math.min(this.phaseTimer, 10) : 0;
+      const expand = selected ? grow + 2 : 0;
+      const dw = sw + 2 * expand;
+      const dh = sh + 2 * grow;
+      const x = 156 - 2 * expand;
+      const y = 184 + i * 30 - 2 * grow;
+      this.renderer.draw(cursor, 0, i * sh, sw, sh, x, y, dw, dh);
     }
 
     // FUN_00405b70: option subtext appears below menu (bmp_122/bmp_124)
@@ -562,12 +564,10 @@ export class Game {
     const bFrame = ((this.ball.frame % 10) + 10) % 10;
     const bx = (bFrame % 5) * 40;
     const by = Math.floor(bFrame / 5) * 40;
-    if (this.ball.trailSize > 0) {
-      const ctx = this.renderer.ctx as CanvasRenderingContext2D;
-      ctx.save();
-      ctx.globalAlpha = 0.2;
-      this.renderer.draw(ball, bx, by, 40, 40, this.ball.trailX - 20, this.ball.trailY - 20, 40, 40);
-      ctx.restore();
+    // FUN_00402ee0: the afterimage shrinks by 2 per tick in physics; draw at current size.
+    if (!this.optionsOpen && this.ball.trailSize > 0) {
+      const size = this.ball.trailSize;
+      this.renderer.draw(ball, bx, by, 40, 40, this.ball.trailX - size, this.ball.trailY - size, size * 2, size * 2);
     }
     this.renderer.draw(ball, bx, by, 40, 40, this.ball.x - 20, this.ball.y - 20, 40, 40);
 

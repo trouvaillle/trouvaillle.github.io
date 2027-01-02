@@ -4,15 +4,6 @@ import { AudioPlayer } from './game/audio';
 import { BgmPlayer } from './game/music';
 import { createP1Input, createP2Input, INPUT_BITS } from './game/input';
 
-const TOUCH_BUTTONS = [
-  { label: '◀', bit: INPUT_BITS.left, className: 'touch__left' },
-  { label: '▶', bit: INPUT_BITS.right, className: 'touch__right' },
-  { label: '▲', bit: INPUT_BITS.up, className: 'touch__jump' },
-  { label: '▼', bit: INPUT_BITS.down, className: 'touch__down' },
-  { label: '파워', bit: INPUT_BITS.power, className: 'touch__power' },
-  { label: '옵션', bit: INPUT_BITS.extra, className: 'touch__extra' },
-];
-
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gameRef = useRef<Game | null>(null);
@@ -101,28 +92,75 @@ export default function App() {
       {error && <div className="status">{error}</div>}
       {ready && (
         <div className="touch-controls">
-          {TOUCH_BUTTONS.map((b) => (
+          {/* Left cluster: movement */}
+          <div className="touch-cluster touch-cluster--left">
             <button
-              key={b.label}
               type="button"
-              className={`touch ${b.className}`}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                e.currentTarget.setPointerCapture(e.pointerId);
-                setTouch(b.bit, true);
-              }}
-              onPointerUp={(e) => {
-                e.preventDefault();
-                setTouch(b.bit, false);
-              }}
-              onPointerCancel={() => setTouch(b.bit, false)}
-              onPointerLeave={(e) => {
-                if (e.buttons === 0) setTouch(b.bit, false);
-              }}
+              className="touch touch__left"
+              onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setTouch(INPUT_BITS.left, true); }}
+              onPointerUp={(e) => { e.preventDefault(); setTouch(INPUT_BITS.left, false); }}
+              onPointerCancel={() => setTouch(INPUT_BITS.left, false)}
+              onPointerLeave={(e) => { if (e.buttons === 0) setTouch(INPUT_BITS.left, false); }}
             >
-              {b.label}
+              ◀
             </button>
-          ))}
+            <button
+              type="button"
+              className="touch touch__right"
+              onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setTouch(INPUT_BITS.right, true); }}
+              onPointerUp={(e) => { e.preventDefault(); setTouch(INPUT_BITS.right, false); }}
+              onPointerCancel={() => setTouch(INPUT_BITS.right, false)}
+              onPointerLeave={(e) => { if (e.buttons === 0) setTouch(INPUT_BITS.right, false); }}
+            >
+              ▶
+            </button>
+          </div>
+          {/* Center: option */}
+          <div className="touch-cluster touch-cluster--center">
+            <button
+              type="button"
+              className="touch touch__extra"
+              onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setTouch(INPUT_BITS.extra, true); }}
+              onPointerUp={(e) => { e.preventDefault(); setTouch(INPUT_BITS.extra, false); }}
+              onPointerCancel={() => setTouch(INPUT_BITS.extra, false)}
+              onPointerLeave={(e) => { if (e.buttons === 0) setTouch(INPUT_BITS.extra, false); }}
+            >
+              옵션
+            </button>
+          </div>
+          {/* Right cluster: jump, down, power */}
+          <div className="touch-cluster touch-cluster--right">
+            <button
+              type="button"
+              className="touch touch__jump"
+              onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setTouch(INPUT_BITS.up, true); }}
+              onPointerUp={(e) => { e.preventDefault(); setTouch(INPUT_BITS.up, false); }}
+              onPointerCancel={() => setTouch(INPUT_BITS.up, false)}
+              onPointerLeave={(e) => { if (e.buttons === 0) setTouch(INPUT_BITS.up, false); }}
+            >
+              ▲
+            </button>
+            <button
+              type="button"
+              className="touch touch__down"
+              onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setTouch(INPUT_BITS.down, true); }}
+              onPointerUp={(e) => { e.preventDefault(); setTouch(INPUT_BITS.down, false); }}
+              onPointerCancel={() => setTouch(INPUT_BITS.down, false)}
+              onPointerLeave={(e) => { if (e.buttons === 0) setTouch(INPUT_BITS.down, false); }}
+            >
+              ▼
+            </button>
+            <button
+              type="button"
+              className="touch touch__power"
+              onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setTouch(INPUT_BITS.power, true); }}
+              onPointerUp={(e) => { e.preventDefault(); setTouch(INPUT_BITS.power, false); }}
+              onPointerCancel={() => setTouch(INPUT_BITS.power, false)}
+              onPointerLeave={(e) => { if (e.buttons === 0) setTouch(INPUT_BITS.power, false); }}
+            >
+              파워
+            </button>
+          </div>
         </div>
       )}
     </div>
