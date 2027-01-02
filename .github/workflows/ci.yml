@@ -20,7 +20,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/content
-          key: content-${{ hashFiles('_posts/**/*.md') }}
+          key: content-${{ hashFiles('posts/**/*.md') }}
           restore-keys: content-
       - run: pnpm content
       - run: pnpm typecheck

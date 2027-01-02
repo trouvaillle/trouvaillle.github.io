@@ -1,6 +1,6 @@
 # 06. 앱/게임 마이그레이션
 
-`_app/**`에는 17개의 독립적인 앱/게임이 있다. 대부분 **자체 문서(HTML)** 이고 일부는 WebGL,
+`app/**`에는 17개의 독립적인 앱/게임이 있다. 대부분 **자체 문서(HTML)** 이고 일부는 WebGL,
 Web Worker, CDN 스크립트, PWA 자산에 의존한다. **이번 재구축에서 React로 재작성하지 않는다.**
 목록/소개 화면만 신규 React로 만들고, 앱 본체는 정적 HTML로 기존 경로에 서빙한다.
 
@@ -37,12 +37,12 @@ Web Worker, CDN 스크립트, PWA 자산에 의존한다. **이번 재구축에�
 Jekyll 컬렉션 동작을 재현한다.
 
 ```
-_app/**                         →  .gen/app/**
-_app/tetris.html                →  .gen/app/tetris.html      (frontmatter 제거)
-_app/dev-hunter/index.html      →  .gen/app/dev-hunter.html  (frontmatter 제거, permalink 기준)
-_app/dev-hunter/main.js         →  .gen/app/dev-hunter/main.js (그대로)
-_app/pushpush/pushpush.html     →  .gen/app/pushpush/index.html (예외: 슬래시 유지)
-_app/perpetual/**               →  .gen/app/perpetual/**     (frontmatter 있는 html만 제거)
+app/**                         →  .gen/app/**
+app/tetris.html                →  .gen/app/tetris.html      (frontmatter 제거)
+app/dev-hunter/index.html      →  .gen/app/dev-hunter.html  (frontmatter 제거, permalink 기준)
+app/dev-hunter/main.js         →  .gen/app/dev-hunter/main.js (그대로)
+app/pushpush/pushpush.html     →  .gen/app/pushpush/index.html (예외: 슬래시 유지)
+app/perpetual/**               →  .gen/app/perpetual/**     (frontmatter 있는 html만 제거)
 ```
 
 - 산출 경로는 frontmatter의 `permalink`를 신뢰한다.
@@ -77,7 +77,7 @@ _app/perpetual/**               →  .gen/app/perpetual/**     (frontmatter 있�
 - 라우트 `/app/`, 데이터는 `content.json`의 `apps`(title, date, permalink, visible).
 - 카드 그리드(반응형 1/2/3열), 날짜 내림차순. `visible`만.
 - 카드: 앱 이름, (선택) 한 줄 설명, 날짜(mono), 외부 이동 아이콘(`ArrowUpRight`).
-- 설명 필드는 지금 없으므로 1차에서는 생략 가능. 추후 `_app` frontmatter에 `description` 허용.
+- 설명 필드는 지금 없으므로 1차에서는 생략 가능. 추후 `app` frontmatter에 `description` 허용.
 - 앱 본체는 **동일 탭 이동**(정적 문서). 새 탭 강제하지 않는다.
 - 앱 목록/카드 UI는 신규 디자인 시스템을 따른다(기존 인라인 스타일 사용 안 함).
 
@@ -101,7 +101,7 @@ _app/perpetual/**               →  .gen/app/perpetual/**     (frontmatter 있�
 
 ## 6. 리스크 / 확인 사항
 
-- `_site/app/*.html`과 `_app` 원본의 경로 규칙이 완전히 일치하는지 앱별로 대조(특히 다중 파일 앱).
+- `_site/app/*.html`과 `app` 원본의 경로 규칙이 완전히 일치하는지 앱별로 대조(특히 다중 파일 앱).
 - `knights-journey`(빈/리다이렉트), `webrtc-chat`(시그널링 서버 의존)은 동작 확인이 어려우므로
   URL/파일 존재만 보증하고 기능 회귀는 범위 밖으로 명시.
 - `perpetual`은 사전 빌드 산출물이므로 소스가 없다. **재빌드하지 말고 그대로 복사**한다.

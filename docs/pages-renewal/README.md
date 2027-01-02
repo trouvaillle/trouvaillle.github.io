@@ -5,7 +5,7 @@ modern / flat / professional(developer's profile) 사이트로 재구축하기 �
 
 ## TL;DR
 
-- 콘텐츠는 지금 위치(`_posts`, `category`, `_app`, `assets`, `contents`)에 그대로 두고,
+- 콘텐츠는 지금 위치(`posts`, `category`, `app`, `assets`, `contents`)에 그대로 두고,
   **Node 빌드 스크립트가 Markdown을 미리 컴파일**한다.
 - 결과물은 **SSG + SPA 하이브리드**로 만든다. 알려진 모든 경로는 정적 HTML로 prerender하고,
   하이드레이션 후에는 SPA처럼 즉시 전환한다. 기존 URL / SEO / 댓글(utteranc.es) / 광고(AdSense)
@@ -15,7 +15,7 @@ modern / flat / professional(developer's profile) 사이트로 재구축하기 �
 - **UX/UI는 기존 유산을 버리고 완전 신규(그린필드)로 설계한다.** 기존 레이아웃/컴포넌트/CSS는
   참고하지 않으며, 보존 대상은 콘텐츠·URL·외부 연동뿐이다.
 - 아이콘은 **Lucide (`lucide-react`)** 로 통일한다. bootstrap-icons CDN은 제거.
-- 게임/앱(`_app/**`)은 **당장 React로 재작성하지 않는다.** 프론트매터만 제거한 정적 HTML로
+- 게임/앱(`app/**`)은 **당장 React로 재작성하지 않는다.** 프론트매터만 제거한 정적 HTML로
   기존 경로에 그대로 배포하고, 목록/소개만 React로 관리한다.
 - 배포는 GitHub Pages의 "Deploy from a branch(Jekyll)"에서 **GitHub Actions 아티팩트 배포**로 전환한다.
 - 기존 `_site` URL 인벤토리와 새 `dist`를 자동 비교하는 검증 스크립트로 하위 호환성을 보증한다.
@@ -26,7 +26,7 @@ modern / flat / professional(developer's profile) 사이트로 재구축하기 �
 | --- | --- | --- |
 | 렌더링 | **SSG + SPA 하이브리드** (+ 404 fallback) | 초기 HTML/SEO는 prerender, 전환은 SPA |
 | SSG 도구 | `vite-react-ssg` 1순위, Vike 대안 | React Router 라우트를 그대로 정적 HTML로 생성 |
-| 콘텐츠 소스 | 기존 `_posts/**` 유지 | 무편집 마이그레이션, 작성 습관 유지 |
+| 콘텐츠 소스 | 기존 `posts/**` 유지 | 무편집 마이그레이션, 작성 습관 유지 |
 | Markdown | `unified`(remark/rehype) + `rehype-raw` + Shiki | 기존 raw HTML/코드블록/GFM 수용, 빌드타임 하이라이트 |
 | Liquid | 최소 shim만 제공 (`relative_url`, `raw`) | 62곳의 Liquid 이미지 경로를 글 수정 없이 처리 |
 | 테마/스타일 | CSS 변수 기반 자체 디자인 시스템 (신규) | 기존 UI 유산 폐기, modern/flat/professional |
@@ -58,7 +58,7 @@ modern / flat / professional(developer's profile) 사이트로 재구축하기 �
 | [03-content-pipeline.md](./03-content-pipeline.md) | Markdown/Liquid/frontmatter 컴파일 설계 |
 | [04-routing-and-compatibility.md](./04-routing-and-compatibility.md) | URL 매핑, 하위 호환, SEO/피드/사이트맵 |
 | [05-design-system.md](./05-design-system.md) | modern + flat + professional 디자인 시스템 |
-| [06-apps.md](./06-apps.md) | `_app` 게임/앱 처리 전략과 인벤토리 |
+| [06-apps.md](./06-apps.md) | `app` 게임/앱 처리 전략과 인벤토리 |
 | [07-build-and-deploy.md](./07-build-and-deploy.md) | 스크립트, 정적 자산, GitHub Actions 전환 |
 | [08-roadmap.md](./08-roadmap.md) | 단계별 마일스톤과 완료 기준 |
 | [09-risks-and-open-questions.md](./09-risks-and-open-questions.md) | 리스크, 결정 필요 사항, 비목표 |
@@ -97,5 +97,5 @@ Phase 7  정리           Jekyll 산출물/설정/스크립트 제거
 - Lighthouse(모바일) Performance/Accessibility/Best Practices/SEO 각 90+.
 - JS 번들(초기) gzip < 180KB, 폰트는 서브셋/가변 폰트 사용.
 - 런타임 의존성 5개 이내, 클라이언트 번들에 마크다운/하이라이터/UI킷 미포함.
-- 글 작성자는 기존과 동일하게 `_posts/YYYY-MM-DD-slug.md`만 추가하면 배포된다.
+- 글 작성자는 기존과 동일하게 `posts/YYYY-MM-DD-slug.md`만 추가하면 배포된다.
 - `pnpm build` 단일 명령으로 `dist/`에 배포 가능한 산출물이 생성된다.

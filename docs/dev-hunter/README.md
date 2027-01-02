@@ -1,7 +1,7 @@
 # Dev Hunter 3D — 문서
 
 `/app/dev-hunter`의 3D 아케이드 드라이빙 게임을 **레거시 단일 파일 데모에서 프로덕션형
-엔드리스 러너**로 재구축한 기록이다. 코드는 `_app/dev-hunter/`에 있고, 빌드 시 정적 자산으로
+엔드리스 러너**로 재구축한 기록이다. 코드는 `app/dev-hunter/`에 있고, 빌드 시 정적 자산으로
 `/app/dev-hunter/**`에 그대로 스테이징된다.
 
 ## 문서 목록
@@ -29,11 +29,11 @@
 ## 실행
 
 ```bash
-pnpm content           # _app/** → stage/app/** 스테이징
+pnpm content           # app/** → stage/app/** 스테이징
 cd stage
 python -m http.server 8100
 # http://localhost:8100/app/dev-hunter.html
 ```
 
 퍼머링크가 `/app/dev-hunter`(슬래시 없음)이므로 반드시 `/app/` 루트에서 열어야 한다.
-`_app/dev-hunter/index.html`을 파일로 직접 열면 `dev-hunter/...` 상대 경로가 깨진다.
+`app/dev-hunter/index.html`을 파일로 직접 열면 `dev-hunter/...` 상대 경로가 깨진다.

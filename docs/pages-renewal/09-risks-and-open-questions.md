@@ -28,7 +28,7 @@
 6. **광고**: AdSense 위치/개수 정책, 유지 여부.
 7. **폰트 호스팅**: self-host WOFF2 vs Pretendard CDN.
 8. **도메인**: `trouvaillle.github.io` 유지(커스텀 도메인 없음) 확정.
-9. **앱 설명 필드**: `_app` frontmatter에 `description` 추가 허용 여부(앱 카드 품질).
+9. **앱 설명 필드**: `app` frontmatter에 `description` 추가 허용 여부(앱 카드 품질).
 10. **홈 구성**: 프로필 히어로 + 앱 + 최근 글 구성이 최종안인지(섹션 순서/노출 수).
 
 ## 3. 비목표 (이번 범위 제외)

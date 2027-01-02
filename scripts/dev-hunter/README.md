@@ -1,6 +1,6 @@
 # Dev Hunter 3D — 로컬 테스트 도구
 
-`_app/dev-hunter` 게임의 브라우저 검증 도구. Chrome DevTools Protocol(CDP)로
+`app/dev-hunter` 게임의 브라우저 검증 도구. Chrome DevTools Protocol(CDP)로
 헤드리스 Chrome을 조작하므로 별도 의존성이 없다 (Node 22+ 필요).
 
 ## 사전 준비

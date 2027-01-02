@@ -14,7 +14,7 @@ GitHub Pages에 그대로 배포됩니다.
 
 ```sh
 pnpm install
-pnpm content   # _posts/_app → src/generated/**, stage/**
+pnpm content   # posts/app → src/generated/**, stage/**
 pnpm dev       # http://localhost:5173
 ```
 
@@ -34,7 +34,7 @@ pnpm clean               # dist/stage/src/generated 제거
 
 ## 글 작성
 
-`_posts/YYYY-MM-DD-slug.md` 를 추가하면 됩니다.
+`posts/YYYY-MM-DD-slug.md` 를 추가하면 됩니다.
 
 ```yaml
 ---
@@ -54,8 +54,8 @@ visible: true          # false면 목록/사이트맵에서 제외되고 URL만 
 ## 구조
 
 ```
-_posts/        글 원본 (Markdown)
-_app/          정적 앱/게임 + Vite 하위 앱 (app-meta.json이 있으면 content 단계에서 빌드)
+posts/        글 원본 (Markdown)
+app/          정적 앱/게임 + Vite 하위 앱 (app-meta.json이 있으면 content 단계에서 빌드)
 assets/        이미지·음악·게임 자산
 contents/      글 첨부 이미지
 scripts/       content / postbuild / verify

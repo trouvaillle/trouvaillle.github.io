@@ -6,9 +6,9 @@ Markdown을 **Node 빌드 시점**에 HTML/manifest로 컴파일한다. 클라�
 
 ```
 입력
-  _posts/**/*.md
+  posts/**/*.md
   category/*.md            (구 카테고리 정의; 전환 후 메타데이터로 흡수)
-  _app/**                  (게임/앱 정적 HTML + 자산)
+  app/**                  (게임/앱 정적 HTML + 자산)
   assets/music/*           (플레이어 목록)
 
 출력
@@ -19,7 +19,7 @@ Markdown을 **Node 빌드 시점**에 HTML/manifest로 컴파일한다. 클라�
 
 ## 2. 스캔 규칙
 
-- 글: `_posts/**/*.md` 중 파일명이 `YYYY-MM-DD-<slug>.md`인 것만 글. (`NVIDIA.md` 등 제외)
+- 글: `posts/**/*.md` 중 파일명이 `YYYY-MM-DD-<slug>.md`인 것만 글. (`NVIDIA.md` 등 제외)
 - `date`: frontmatter `date` 우선, 없으면 파일명 날짜.
 - `slug`: 파일명에서 날짜/확장자 제거.
 - `categories`: 공백 구분 문자열 → `string[]`. URL은 `categories.join('/')`.
@@ -163,7 +163,7 @@ export interface MusicTrack { name: string; src: string; }
 ## 8. 개발/빌드 동작
 
 - `pnpm content` : 1회 컴파일.
-- `pnpm content --watch` : `chokidar` 없이 Node `fs.watch`로 `_posts`, `_app`, `assets/music` 감시
+- `pnpm content --watch` : `chokidar` 없이 Node `fs.watch`로 `posts`, `app`, `assets/music` 감시
   (의존성 최소화). 변경 시 manifest 재생성 → Vite HMR.
 - manifest는 **결정적 정렬**(날짜 desc, slug asc)로 생성해 불필요한 diff를 막는다.
 - 캐시: 빌드타임 결과를 `.cache/content/`에 파일 해시 기반 저장(선택, 빌드 시간 단축).

@@ -15,8 +15,8 @@ import rehypeStringify from "rehype-stringify";
 import { site } from "../site.config";
 
 const ROOT = process.cwd();
-const POSTS_DIR = path.join(ROOT, "_posts");
-const APP_DIR = path.join(ROOT, "_app");
+const POSTS_DIR = path.join(ROOT, "posts");
+const APP_DIR = path.join(ROOT, "app");
 const ASSETS_DIR = path.join(ROOT, "assets");
 const GEN_DIR = path.join(ROOT, "stage");
 const OUT_DIR = path.join(ROOT, "src", "generated");
@@ -83,7 +83,7 @@ const AppFrontmatter = z
   })
   .passthrough();
 
-// Self-contained Vite apps under _app/<name> describe themselves with
+// Self-contained Vite apps under app/<name> describe themselves with
 // app-meta.json. Their production build is staged into stage/app/<name>/.
 const BuildableAppMeta = z
   .object({
@@ -847,7 +847,7 @@ export async function buildContent(): Promise<void> {
   for (const warning of warnings) console.warn(`[content] warning: ${warning}`);
 
   if (process.argv.includes("--watch")) {
-    console.log("[content] watching _posts, _app, assets/music ...");
+    console.log("[content] watching posts, app, assets/music ...");
     let timer: NodeJS.Timeout | undefined;
     const schedule = () => {
       if (timer) clearTimeout(timer);

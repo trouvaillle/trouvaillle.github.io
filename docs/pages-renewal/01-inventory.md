@@ -22,10 +22,10 @@
 
 | 자산 | 수량/크기 | 비고 |
 | --- | --- | --- |
-| 글(`_posts/**/*.md`) | 51 | 공개 목록 제외 `visible: false` 7개, `NVIDIA.md`는 글 아님 |
+| 글(`posts/**/*.md`) | 51 | 공개 목록 제외 `visible: false` 7개, `NVIDIA.md`는 글 아님 |
 | 글 URL(`_site` 기준) | 50 | hidden 포함, 실제 목록 노출은 더 적음 |
 | 카테고리 | 11 | `tip` 15, `backend` 9, `database` 5, `study ai-engineering` 5, `study kuar` 3, `data-engineering` 3, `life` 3, `ai` 2, `blockchain` 2, `career` 1, `frontend` 1, `software-engineering` 1 |
-| 앱(`_app`) | 17 | 정적 HTML 15개 노출, `visible:false` 2개(리다이렉트/숨김) |
+| 앱(`app`) | 17 | 정적 HTML 15개 노출, `visible:false` 2개(리다이렉트/숨김) |
 | 정적 페이지 | 홈, `/category/`, `/app/`, `/player/` | + 카테고리 페이지 13개 |
 | 페이지네이션 | `/page2/` ~ `/page5/` | 글 10개/페이지 |
 | `assets/` | 약 114MB | 음악 11곡(mp3), 이미지, JS/CSS, 폰트 |
@@ -68,7 +68,7 @@ visible: true           # false면 목록에서 제외, URL은 유지
 ```
 
 - slug는 파일명 `YYYY-MM-DD-<slug>.md`의 `<slug>`.
-- 중첩 폴더(`_posts/study/ai-engineering/...`)는 URL에 영향 없음. `categories`가 URL을 결정.
+- 중첩 폴더(`posts/study/ai-engineering/...`)는 URL에 영향 없음. `categories`가 URL을 결정.
 - `visible: false` 글도 Jekyll은 URL을 생성한다. → 새 빌드도 URL은 생성하고 목록/사이트맵에서만 제외(정책 확정 필요).
 
 ## 5. 본문 특이사항 (파이프라인이 처리해야 함)
@@ -102,11 +102,11 @@ visible: true           # false면 목록에서 제외, URL은 유지
 - `category/*.md`의 Jekyll frontmatter (카테고리 트리는 글 메타데이터에서 자동 생성)
 - `install.sh`, `install.cmd`, `serve.sh`, `serve.cmd` (pnpm 스크립트로 대체)
 - `assets/css/style.scss`, `home.scss`, `article.scss`, `syntax.css` (디자인 시스템으로 대체)
-- `assets/js/*` 중 DOM 조작 스크립트(`post.js`, 게임 JS는 `_app`과 함께 보존)
+- `assets/js/*` 중 DOM 조작 스크립트(`post.js`, 게임 JS는 `app`과 함께 보존)
 
 ## 8. 보존 대상 (마이그레이션 후에도 그대로 서빙)
 
-- `_posts/**/*.md`, `_app/**`, `assets/**`, `contents/**`, `favicon.png`, `robots.txt`
+- `posts/**/*.md`, `app/**`, `assets/**`, `contents/**`, `favicon.png`, `robots.txt`
 - `googleacf4b0f40f4c4953.html`
-- `_app/perpetual/**` (PWA: manifest, 아이콘, 폰트, 사전 빌드 자산 포함)
+- `app/perpetual/**` (PWA: manifest, 아이콘, 폰트, 사전 빌드 자산 포함)
 - `assets/music/*.mp3` (플레이어가 빌드타임에 목록화)

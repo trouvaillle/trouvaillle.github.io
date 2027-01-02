@@ -3,7 +3,7 @@
 ## 1. 모듈 구조
 
 ```
-_app/dev-hunter/
+app/dev-hunter/
 ├─ index.html            # HUD/메뉴 마크업 + import map + 엔트리
 ├─ main.js               # 부트스트랩: WebGL 확인, Game 생성, 오류 패널
 ├─ style.css             # HUD/메뉴/반응형 스타일 (빌드 시 그대로 서빙)
@@ -133,11 +133,11 @@ World.update(playerZ, dt, time)
 
 ## 6. 빌드/스테이징
 
-이 앱은 **번들러를 사용하지 않는다.** `pnpm content`가 `_app/**`를 `stage/app/**`로
+이 앱은 **번들러를 사용하지 않는다.** `pnpm content`가 `app/**`를 `stage/app/**`로
 복사하고, Vite는 정적 파일로 `dist/app/**`에 넘긴다.
 
 - 엔트리 frontmatter의 `permalink: /app/dev-hunter`(슬래시 없음)에 따라
-  `_app/dev-hunter/index.html` → `stage/app/dev-hunter.html`로 평탄화된다.
+  `app/dev-hunter/index.html` → `stage/app/dev-hunter.html`로 평탄화된다.
 - 같은 디렉터리의 HTML이 아닌 자산은 `stage/app/dev-hunter/**`로 복사된다.
   `.js/.css/.html/.md` 등 텍스트 자산은 frontmatter가 있으면 제거된다.
 - `/app/dev-hunter/` 요청을 위해 `stage/app/dev-hunter/index.html`에 **meta refresh 별칭**이

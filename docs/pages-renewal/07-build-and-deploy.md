@@ -54,7 +54,7 @@ export default defineConfig({
 - `publicDir: false`로 두고 정적 자산은 모두 static-copy로 명시(루트 전체가 public이 되는 사고 방지).
 - `dist`는 `.gitignore`.
 - 대용량(`assets/music`)은 복사 비용이 있으므로 CI 캐시/증분 복사 고려. 번들 import 금지.
-- `docs/`, `_posts/`, `_app/` 원본은 번들 입력이 아니다(스크립트가 필요한 것만 읽음).
+- `docs/`, `posts/`, `app/` 원본은 번들 입력이 아니다(스크립트가 필요한 것만 읽음).
 
 ## 3. postbuild 산출물
 
@@ -167,7 +167,7 @@ jobs:
 
 유지:
 
-- `_posts/**`, `_app/**`, `assets/**`(음악/이미지/게임 자산), `contents/**`
+- `posts/**`, `app/**`, `assets/**`(음악/이미지/게임 자산), `contents/**`
 - `favicon.png`, `robots.txt`, `googleacf4b0f40f4c4953.html`
 
 ## 7. CodeQL / CI 정리

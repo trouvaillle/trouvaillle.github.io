@@ -48,7 +48,7 @@
 
 ## Phase 4: 앱 & 플레이어
 
-- [ ] `scripts/content.ts`에서 `_app` 프론트매터 제거 + `.gen/app` 스테이징
+- [ ] `scripts/content.ts`에서 `app` 프론트매터 제거 + `.gen/app` 스테이징
 - [ ] static-copy로 `dist/app` 생성, `.html` + 디렉터리 인덱스 이중 경로
 - [ ] `AppIndex`(카드 그리드, Lucide), `/app/<name>` 링크 동작 확인
 - [ ] `Player` React 재구현(기능 동등)

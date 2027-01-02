@@ -59,7 +59,7 @@
 
 ## 6. 코드
 
-- `_app/dev-hunter/**`의 HTML/CSS/JS는 이 저장소의 일부로 작성되었다.
+- `app/dev-hunter/**`의 HTML/CSS/JS는 이 저장소의 일부로 작성되었다.
 - 레거시 `main.js`/`buildingThemes.js`는 참고 후 폐기했고, 신규 코드는 `src/`에 있다.
 - 인게임 크레딧 패널(시작 화면 → CREDITS)에 모델/텍스처/엔진 출처를 요약해 노출한다.
 
